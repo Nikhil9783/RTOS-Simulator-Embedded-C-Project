@@ -4,6 +4,7 @@
 #include "context.h"
 #include "interrupt.h"
 #include "mempool.h"
+#include "mempool.h"
 #include "scheduler.h"
 #include "shell.h"
 #include "task.h"
@@ -53,6 +54,8 @@ static void showStatus(const ShellContext *context)
     printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
            taskCount, context->queue->size, (int)logCount);
     printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
+        printf("[SYSTEM] Message pool: %lu / %d blocks free\n",
+            (unsigned long)mempool_available(), MEMPOOL_BLOCK_COUNT);
     puts("[SYSTEM] Task resource usage:");
 
     for (int i = 0; i < taskCount; i++)

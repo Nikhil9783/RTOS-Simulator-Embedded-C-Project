@@ -9,7 +9,7 @@
 
 ---
 
-> Implements a cooperative priority-based scheduler with round-robin selection, per-task execution contexts, message queues, semaphores and priority-inheritance mutexes, simulated UART, timers, interrupts, and diagnostics — no hardware required.
+> A cooperative C RTOS simulator with POSIX/Windows task contexts, priority-inheritance mutexes, fixed-block zero-copy IPC, simulated peripherals, and sanitizer-tested modules.
 
 ---
 
@@ -62,11 +62,12 @@ This repository is built to teach the core concepts of operating systems and rea
   - Interrupt vector table with priorities and higher-priority nested dispatch
 
 - **User Interface**
-  - CLI shell running as a task with commands: `help`, `list`, `send`, `pause`, `resume`, `kill`, `log show`, `log clear`, `set threshold`, `status`, `trigger_interrupt`, etc.
+  - CLI shell running as a task with commands: `help`, `list`, `send`, `log show`, `log export`, `status`, `trigger <taskId>`, `trigger interrupt <id>`, and `clear`
 
 - **Diagnostics**
   - Circular log buffer retains the latest 50 messages and exports them to CSV
-  - `status` reports task, queue, and log counts; peak stack usage is available with POSIX `ucontext`
+  - `status` reports task, queue, log, message-pool, and per-task resource usage
+  - Peak stack usage is available with POSIX `ucontext`
   - POSIX task stack guards are checked when tasks return to the scheduler
   - Simulated per-task memory quotas track current and peak reservations, including owned memory-pool blocks
   - Tick count and estimated CPU usage are printed by the main loop
@@ -144,25 +145,31 @@ idf.py -p PORT flash monitor
 
 ## Shell / Command Line Interface
 
-help                       - Show help
-list                       - List all tasks and their state
-send <message>             - Send string message to queue
-log show                   - Show in-memory log
-log clear                  - Clear the log buffer
- trigger <taskId>           - Manually set a task READY
- trigger interrupt <id>     - Call registered ISR (simulate button/timer)
-status                     - Print detailed system status
-clear                      - Clear terminal screen
+```text
+help                    Show available commands
+list                    List tasks and their state/priority
+send <message>          Queue a message for the logger
+log show                Display retained log entries
+log export              Export retained entries to rtos_log.csv
+status                  Show queue, log, pool, and task-resource usage
+trigger <taskId>        Set a task to READY
+trigger interrupt <id>  Trigger a registered interrupt
+clear                   Clear the terminal screen
+```
 
 ### Example session
 ``` bash
 [SHELL] >>> help
 [SHELL] >>> send Hello from RTOS
 [SHELL] >>> log show
-[SHELL] >>> trigger_interrupt 0
+[SHELL] >>> trigger interrupt 0
 [SHELL] >>> status
 ```
+
 ### Example output
+
+Sample POSIX status output (measurements vary by run):
+
 ``` bash
 ==== RTOS Boot ====
 [KERNEL] Task Created: ID=0 | Name=NetListener | Priority=1
@@ -174,6 +181,17 @@ clear                      - Clear terminal screen
 [TICK 0]
 [SCHEDULER] Running: NetListener (Priority: 1)
 [NET] Sent: Net Event #1
+[SHELL] >>> status
+│      5 │     2 │      1 │
+[SYSTEM] Message pool: 30 / 32 blocks free
+[SYSTEM] Task resource usage:
+  NetListener: stack 512 / 65408 bytes, guard OK, simulated memory 64 / 4096 bytes (peak 64)
+  Logger: stack 384 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
+  LED_Blinker: stack 320 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
+  ShellTask: stack 768 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
+  IdleTask: stack 256 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
+
+[MUTEX] Task HighPriority blocked on LowPriority; owner priority is now 5
 
 ```
 ---
@@ -209,8 +227,9 @@ The tests cover task creation and scheduling, context interleaving, tick timing,
 If you want to check the build on your own system:  
 
 ```bash
-# Build the RTOS Simulator
-gcc -o rtos src/*.c -Iinclude
+make clean
+make
+make test
 
 # Run the simulator
 ./rtos
