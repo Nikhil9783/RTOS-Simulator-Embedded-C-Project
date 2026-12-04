@@ -53,19 +53,6 @@ static int findTaskId(const char *name)
     return -1;
 }
 
-static char *copyMessageToPool(const char *message)
-{
-    size_t length = strlen(message);
-    if (length >= MEMPOOL_BLOCK_SIZE)
-        return NULL;
-
-    char *copy = mempool_alloc();
-    if (copy != NULL)
-        memcpy(copy, message, length + 1);
-
-    return copy;
-}
-
 static int readShellCommand(char *command, size_t capacity, size_t *length)
 {
     static int inputClosed;
@@ -140,7 +127,7 @@ void task_idle(){
 // interrupt handler
 void buttonISR()
 {
-    char *m = copyMessageToPool("INTERRUPT: Button pressed!!!");
+    char *m = mempool_allocString("INTERRUPT: Button pressed!!!");
     if (m == NULL)
     {
         printf("[INT] Message pool exhausted\n");
@@ -181,7 +168,7 @@ void task_networkListener()
     {
         char buf[64];
         snprintf(buf, sizeof(buf), "Net Event #%d", ++cnt);
-        char *m = copyMessageToPool(buf);
+        char *m = mempool_allocString(buf);
         if (m == NULL)
         {
             printf("[NET] Message pool exhausted\n");
@@ -196,7 +183,7 @@ void task_networkListener()
             printTimestamp();
             printf(CLR_GREEN "[NET] " CLR_RESET "Sent: %s\n", buf);
         }
-        taskSleep(3);
+        taskSleep(4);
     }
 }
 
@@ -213,12 +200,13 @@ void task_logger()
 
             logBufferAppend(&logs, s);
             mempool_free(s);
+            taskSleep(3);
         }
         else
         {
             printf("[LOGGER] (no msg)\n");
+            taskSleep(4);
         }
-        taskSleep(1);
     }
 }
 
@@ -239,14 +227,14 @@ void task_shell()
     static char cmd[128];
     static size_t commandLength;
     static int promptShown;
-    ShellContext shellContext = {&queue, &logs};
+    ShellContext shellContext = {&queue, &logs, &uartSem};
 
     while (1)
     {
         if (!promptShown)
         {
             printTimestamp();
-            printf(CLR_BLUE "[SHELL] >>> " CLR_RESET);
+            printf(CLR_BLUE "[SHELL] >>> " CLR_RESET "\n");
             fflush(stdout);
             promptShown = 1;
         }
@@ -280,7 +268,7 @@ int main()
     createTask(task_networkListener, "NetListener", 1);
     createTask(task_logger, "Logger", 1);
     createTask(task_LED, "LED_Blinker", 1);
-    createTask(task_shell, "ShellTask", 1);
+    createTask(task_shell, "ShellTask", 0);
     createTask(task_idle, "IdleTask", 0);
 
     int tickCount = 0;

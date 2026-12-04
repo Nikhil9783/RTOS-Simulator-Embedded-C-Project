@@ -47,21 +47,37 @@ jobs:
         flags="-D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude"
         gcc $flags src/*.c -o rtos-sanitized
 
-    - name: Run memory-module tests with sanitizers
+    - name: Run full test suite with sanitizers
       run: |
         export ASAN_OPTIONS="detect_leaks=1:halt_on_error=1"
         export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
         flags="-D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude"
+        gcc $flags tests/test_scheduler.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-scheduler-sanitized
+        gcc $flags tests/test_scheduler_priority.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-scheduler-priority-sanitized
         gcc $flags tests/test_ipc.c src/ipc.c -o test-ipc-sanitized
         gcc $flags tests/test_interrupt_timer.c src/interrupt.c src/timer.c -o test-interrupt-timer-sanitized
+        gcc $flags tests/test_semaphore.c src/semaphore.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-semaphore-sanitized
         gcc $flags tests/test_uart.c src/uart.c -o test-uart-sanitized
         gcc $flags tests/test_log.c src/log.c -o test-log-sanitized
+        gcc $flags tests/test_task.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-task-sanitized
+        gcc $flags tests/test_tick.c src/scheduler.c src/timer.c src/task.c src/context.c -o test-tick-sanitized
+        gcc $flags tests/test_mutex.c src/mutex.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-mutex-sanitized
         gcc $flags tests/test_mempool.c src/mempool.c src/ipc.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-mempool-sanitized
+        gcc $flags tests/test_context.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-context-sanitized
+        gcc $flags tests/test_shell.c src/shell.c src/task.c src/scheduler.c src/context.c src/timer.c src/ipc.c src/log.c src/mempool.c src/interrupt.c src/uart.c src/semaphore.c -o test-shell-sanitized
+        ./test-scheduler-sanitized
+        ./test-scheduler-priority-sanitized
         ./test-ipc-sanitized
         ./test-interrupt-timer-sanitized
+        ./test-semaphore-sanitized
         ./test-uart-sanitized
         ./test-log-sanitized
+        ./test-task-sanitized
+        ./test-tick-sanitized
+        ./test-mutex-sanitized
         ./test-mempool-sanitized
+        ./test-context-sanitized
+        ./test-shell-sanitized
 
   esp32-build:
     runs-on: ubuntu-latest

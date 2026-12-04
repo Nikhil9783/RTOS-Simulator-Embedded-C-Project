@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Iinclude  	# 	Show all warnings & include headers from include/ folder
+CFLAGS = -Wall -Wextra -Werror -Iinclude  	# 	Show strict warnings & include headers from include/ folder
 
 SRC = src/main.c src/task.c src/scheduler.c src/context.c src/shell.c src/ipc.c src/uart.c src/semaphore.c src/mutex.c src/mempool.c src/interrupt.c src/timer.c		# Source files to compile
 OUT = rtos
@@ -71,5 +71,5 @@ test_mutex: tests/test_mutex.c src/mutex.c src/task.c src/scheduler.c src/contex
 test_mempool: tests/test_mempool.c src/mempool.c src/ipc.c src/task.c src/scheduler.c src/context.c src/timer.c
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_shell: tests/test_shell.c src/shell.c src/task.c src/scheduler.c src/context.c src/timer.c src/ipc.c src/log.c src/mempool.c src/interrupt.c
+test_shell: tests/test_shell.c src/shell.c src/task.c src/scheduler.c src/context.c src/timer.c src/ipc.c src/log.c src/mempool.c src/interrupt.c src/uart.c src/semaphore.c
 	$(CC) $(CFLAGS) -o $@ $^

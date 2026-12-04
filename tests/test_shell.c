@@ -5,8 +5,10 @@
 #include "log.h"
 #include "mempool.h"
 #include "scheduler.h"
+#include "semaphore.h"
 #include "shell.h"
 #include "task.h"
+#include "uart.h"
 
 static int interruptCalls;
 
@@ -28,7 +30,8 @@ int main(void)
 {
     MessageQueue queue;
     LogBuffer logs;
-    ShellContext context = {&queue, &logs};
+    semaphore uartSem;
+    ShellContext context = {&queue, &logs, &uartSem};
     void *received = NULL;
     void *blocks[MEMPOOL_BLOCK_COUNT];
     char command[96];
@@ -36,6 +39,8 @@ int main(void)
     mempool_init();
     initQueue(&queue);
     logBufferInit(&logs);
+    UART_init();
+    semaphoreInit(&uartSem, 1);
     createTask(NULL, "ShellTarget", 1);
     createTask(NULL, "ShellOther", 1);
 
@@ -116,6 +121,7 @@ int main(void)
     expect(interruptCalls == 1, "trigger interrupt rejects non-numeric interrupt IDs");
 
     shellHandleCommand(&context, "status");
+    shellHandleCommand(&context, "uart Loopback");
     shellHandleCommand(&context, "clear");
     shellHandleCommand(&context, "unknown command");
 

@@ -91,6 +91,17 @@ int main(void)
            "message data remains intact through queue transfer");
     expect(mempool_free(received) == 0, "consumer can return the received block");
 
+    expect(mempool_allocString(NULL) == NULL, "string helper rejects NULL input");
+    char oversized[MEMPOOL_BLOCK_SIZE + 8];
+    memset(oversized, 'A', sizeof(oversized) - 1);
+    oversized[sizeof(oversized) - 1] = '\0';
+    expect(mempool_allocString(oversized) == NULL,
+           "string helper rejects strings that exceed block capacity");
+    char *copied = mempool_allocString("pooled text");
+    expect(copied != NULL && strcmp(copied, "pooled text") == 0,
+           "string helper allocates and copies bounded strings");
+    expect(mempool_free(copied) == 0, "string helper allocation can be freed");
+
     puts("PASS: fixed memory pool and zero-copy IPC");
     return EXIT_SUCCESS;
 }

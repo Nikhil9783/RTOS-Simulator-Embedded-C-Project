@@ -10,6 +10,7 @@
 #include "scheduler.h"
 #include "shell.h"
 #include "task.h"
+#include "uart.h"
 #include "utils.h"
 
 static int parseNonNegativeInt(const char *text, int *outValue)
@@ -35,18 +36,6 @@ static int parseNonNegativeInt(const char *text, int *outValue)
 
     *outValue = (int)parsed;
     return 1;
-}
-
-static char *copyMessageToPool(const char *message)
-{
-    size_t length = strlen(message);
-    if (length >= MEMPOOL_BLOCK_SIZE)
-        return NULL;
-
-    char *copy = mempool_alloc();
-    if (copy != NULL)
-        memcpy(copy, message, length + 1);
-    return copy;
 }
 
 static void showTasks(void)
@@ -123,6 +112,7 @@ void shellHandleCommand(ShellContext *context, const char *command)
                      "  help                   - Show this help menu\n"
                      "  list                   - List all tasks\n"
                      "  send <message>         - Send message to logger\n"
+                     "  uart <message>         - Loopback text via simulated UART\n"
                      "  log show|export        - View or export the log buffer\n"
                      "  status                 - Show system status table\n"
                      "  trigger <taskId>       - Force a task to READY\n"
@@ -141,7 +131,7 @@ void shellHandleCommand(ShellContext *context, const char *command)
             return;
         }
 
-        char *message = copyMessageToPool(command + 5);
+        char *message = mempool_allocString(command + 5);
         if (message == NULL)
             puts("[SHELL] Message too long or pool exhausted");
         else if (sendMessage(context->queue, message) == 0)
@@ -151,6 +141,30 @@ void shellHandleCommand(ShellContext *context, const char *command)
             mempool_free(message);
             puts("[SHELL] full");
         }
+    }
+    else if (!strncmp(command, "uart ", 5))
+    {
+        const char *payload = command + 5;
+        if (context->uartSem != NULL && currentTaskIndex >= 0 && currentTaskIndex < taskCount)
+            semaphoreWait(context->uartSem, &taskList[currentTaskIndex]);
+
+        char echoed[UART_BUFFER_SIZE + 1];
+        size_t outLen = 0;
+        for (size_t i = 0; payload[i] != '\0' && outLen < UART_BUFFER_SIZE; i++)
+        {
+            if (UART_send(payload[i]) != 0)
+                break;
+            UART_isr();
+            char ch = '\0';
+            if (UART_receive(&ch) == 0)
+                echoed[outLen++] = ch;
+        }
+        echoed[outLen] = '\0';
+
+        if (context->uartSem != NULL && currentTaskIndex >= 0 && currentTaskIndex < taskCount)
+            semaphoreSignal(context->uartSem);
+
+        printf("[SHELL] UART loopback: %s\n", echoed);
     }
     else if (!strcmp(command, "log show"))
     {

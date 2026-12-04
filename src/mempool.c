@@ -83,6 +83,21 @@ void *mempool_allocForTask(Task *owner)
     return block;
 }
 
+char *mempool_allocString(const char *message)
+{
+    if (message == NULL)
+        return NULL;
+
+    size_t length = strlen(message);
+    if (length >= MEMPOOL_BLOCK_SIZE)
+        return NULL;
+
+    char *copy = mempool_alloc();
+    if (copy != NULL)
+        memcpy(copy, message, length + 1);
+    return copy;
+}
+
 int mempool_free(void *block)
 {
     size_t index;

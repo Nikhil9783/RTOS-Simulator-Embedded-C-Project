@@ -62,7 +62,7 @@ This repository is built to teach the core concepts of operating systems and rea
   - Interrupt vector table with priorities and higher-priority nested dispatch
 
 - **User Interface**
-  - CLI shell running as a task with commands: `help`, `list`, `send`, `log show`, `log export`, `status`, `trigger <taskId>`, `trigger interrupt <id>`, and `clear`
+  - CLI shell running as a task with commands: `help`, `list`, `send`, `uart`, `log show`, `log export`, `status`, `trigger <taskId>`, `trigger interrupt <id>`, and `clear`
 
 - **Diagnostics**
   - Circular log buffer retains the latest 50 messages and exports them to CSV
@@ -149,6 +149,7 @@ idf.py -p PORT flash monitor
 help                    Show available commands
 list                    List tasks and their state/priority
 send <message>          Queue a message for the logger
+uart <message>          Loopback text through the simulated UART
 log show                Display retained log entries
 log export              Export retained entries to rtos_log.csv
 status                  Show queue, log, pool, and task-resource usage
@@ -175,7 +176,7 @@ Sample POSIX status output (measurements vary by run):
 [KERNEL] Task Created: ID=0 | Name=NetListener | Priority=1
 [KERNEL] Task Created: ID=1 | Name=Logger | Priority=1
 [KERNEL] Task Created: ID=2 | Name=LED_Blinker | Priority=1
-[KERNEL] Task Created: ID=3 | Name=ShellTask | Priority=1
+[KERNEL] Task Created: ID=3 | Name=ShellTask | Priority=0
 [KERNEL] Task Created: ID=4 | Name=IdleTask | Priority=0
 
 [TICK 0]

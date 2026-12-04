@@ -10,6 +10,7 @@
 void mempool_init(void);
 void *mempool_alloc(void);
 void *mempool_allocForTask(Task *owner);
+char *mempool_allocString(const char *message);
 int mempool_free(void *block);
 size_t mempool_available(void);
 
