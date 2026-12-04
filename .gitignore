@@ -19,3 +19,7 @@ build/
 dist/
 .vscode/.browse.VC.db*
 .vscode/ipch/
+ports/esp32/build/
+ports/esp32/sdkconfig
+ports/esp32/sdkconfig.old
+ports/esp32/managed_components/

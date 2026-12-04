@@ -19,6 +19,7 @@
 - [Features](#features)  
 - [Architecture & design](#architecture--design)  
 - [Build & run](#build--run)  
+- [ESP32 demo port](#esp32-demo-port)
 - [Shell / Command Line Interface](#shell--command-line-interface)  
 - [Example session](#example-session)  
 - [Tests & Continuous Integration](#tests--continuous-integration)  
@@ -127,6 +128,20 @@ make
 ./rtos
 ```
 
+## ESP32 demo port
+
+An ESP-IDF 5.x demo using the ESP32's native FreeRTOS is available in [ports/esp32/README.md](ports/esp32/README.md). It demonstrates tasks, a queue, a mutex, a timer, and a GPIO LED. It is a separate hardware demo and does not compile or run the host simulator's custom context-switch backend on the MCU.
+
+Build and flash it from an ESP-IDF terminal:
+
+```bash
+cd ports/esp32
+idf.py set-target esp32
+idf.py menuconfig
+idf.py build
+idf.py -p PORT flash monitor
+```
+
 ## Shell / Command Line Interface
 
 help                       - Show help
@@ -172,6 +187,7 @@ Every time code is pushed or a pull request is opened, GitHub automatically:
 - **Runs** the unit-test suite on Ubuntu and Windows
 - **Runs** a short simulator smoke test on Linux
 - **Runs** ASan/UBSan builds and memory-module tests on Ubuntu
+- **Builds** the separate ESP32 demo with ESP-IDF 5.3
 
 The tests cover task creation and scheduling, context interleaving, tick timing, IPC FIFO and wrap-around, shell commands, semaphore and mutex behavior, UART ring-buffer wrap-around, memory-pool exhaustion, interrupts, timers, and CSV export.
 
@@ -206,7 +222,7 @@ gcc -o rtos src/*.c -Iinclude
 
 ### Limitations
 
-- This is a simulation running on a host OS — not a real microcontroller. Timing and power states are approximated.
+- The main simulator is host-based; the separate ESP32 port is a FreeRTOS demonstration, not a port of the host scheduler. Host timing and power states are approximated.
 
 - Switching is cooperative, not preemptive: tasks must yield, sleep, or otherwise return control to the scheduler.
 - Context implementation is platform-specific: Windows Fibers and POSIX `ucontext` are used; other platforms need a backend.
@@ -224,4 +240,4 @@ This repository is published under the original MIT license with repository-spec
 
 ### Planned improvements
 
-- Port demo tasks to run on a microcontroller (STM32/ESP32) as follow-up project
+- Expand the ESP32 demo to use a physical button interrupt and sensor peripheral

@@ -1,0 +1,10 @@
+menu "Embedded RTOS simulator ESP32 demo"
+
+config RTOS_PORT_LED_GPIO
+    int "GPIO used for the demo LED"
+    range 0 39
+    default 2
+    help
+        Output pin toggled by the LED demo task. Select a pin supported by your board.
+
+endmenu

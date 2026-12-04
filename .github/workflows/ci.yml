@@ -62,3 +62,16 @@ jobs:
         ./test-uart-sanitized
         ./test-log-sanitized
         ./test-mempool-sanitized
+
+  esp32-build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build ESP32 demo with ESP-IDF 5.3
+      run: |
+        docker run --rm \
+          -v "$GITHUB_WORKSPACE/ports/esp32:/project" \
+          -w /project \
+          espressif/idf:release-v5.3 \
+          idf.py set-target esp32 build
