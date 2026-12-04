@@ -69,7 +69,7 @@ static int currentTaskId = -1;
 int currentTaskIndex = -1; 
 
 /*
-    Now Implementing preemptive priority based scheduler
+    Simulated priority scheduler with round-robin selection among equal priorities
 
     Everytime when call runScheduler(), it:
         1. Scans for the highest priority among READY tasks.
@@ -85,9 +85,9 @@ void runScheduler()
     for (int i = 0; i < taskCount; i++)
     {
         if (taskList[i].state == TASK_READY &&
-            taskList[i].priority > highestPrio)
+            taskList[i].currentPriority > highestPrio)
         {
-            highestPrio = taskList[i].priority;
+            highestPrio = taskList[i].currentPriority;
         }
     }
 
@@ -97,7 +97,7 @@ void runScheduler()
     {
         int idx = (lastSelected + i) % taskCount;
         if (taskList[idx].state == TASK_READY &&
-            taskList[idx].priority == highestPrio)
+            taskList[idx].currentPriority == highestPrio)
         {
             selected = idx;
             break;
@@ -114,7 +114,7 @@ void runScheduler()
 
         printf("[SCHEDULER] Running: %s (Priority: %d)\n",
                taskList[selected].taskName,
-               taskList[selected].priority);
+               taskList[selected].currentPriority);
 
         // Execute the task
         taskList[selected].taskFunction();

@@ -10,13 +10,19 @@ typedef enum{
     TASK_TERMINATED
 } TaskState;
 
+typedef struct Mutex Mutex;
+
 typedef struct {
     int taskId;
     char taskName[50];
     TaskState state;
-    int priority;
+    int basePriority;
+    int currentPriority;
     void (*taskFunction)(void);
     int sleepTicks;
+    Mutex *ownedMutexes[MAX_TASKS];
+    int ownedMutexCount;
+    Mutex *waitingOnMutex;
 } Task;
 
 extern Task taskList[MAX_TASKS];

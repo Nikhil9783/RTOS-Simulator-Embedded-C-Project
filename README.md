@@ -49,7 +49,8 @@ This repository is built to teach the core concepts of operating systems and rea
 
 - **IPC & sync**
   - Message queue (string messages)
-  - Binary semaphore (mutex-like behavior)
+  - Counting semaphores with per-semaphore wait queues
+  - Mutexes with priority inheritance to reduce priority inversion
 
 - **Peripherals (simulated)**
   - UART simulation (TX/RX circular buffers)

@@ -148,7 +148,7 @@ void task_shell()
                        taskList[i].taskId,
                        taskList[i].taskName,
                        getTaskStateName(taskList[i].state),
-                       taskList[i].priority);
+                       taskList[i].currentPriority);
         }
         else if (!strncmp(cmd, "send ", 5))
         {

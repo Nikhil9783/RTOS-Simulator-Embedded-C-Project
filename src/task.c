@@ -26,11 +26,16 @@ void createTask(void (*taskFunction)(void), const char *name, int priority)
     task->taskName[sizeof(task->taskName) - 1] = '\0';
     task->taskFunction = taskFunction;
     task->state = TASK_READY; 
-    task->priority = priority;
+    task->basePriority = priority;
+    task->currentPriority = priority;
     task->sleepTicks = 0;
+    task->ownedMutexCount = 0;
+    task->waitingOnMutex = NULL;
+    for (int i = 0; i < MAX_TASKS; i++)
+        task->ownedMutexes[i] = NULL;
 
     printf("[KERNEL] Task Created: ID=%d | Name=%s | Priority=%d\n",
-           task->taskId, task->taskName, task->priority);
+           task->taskId, task->taskName, task->basePriority);
 
     taskCount++;
 }

@@ -18,7 +18,8 @@ int main(void)
     expect(taskCount == 1, "task count increases after creation");
     expect(taskList[0].taskId == 0, "task IDs start at zero");
     expect(strcmp(taskList[0].taskName, "FirstTask") == 0, "task name is stored");
-    expect(taskList[0].priority == 3, "task priority is stored");
+    expect(taskList[0].basePriority == 3, "task base priority is stored");
+    expect(taskList[0].currentPriority == 3, "task effective priority starts at its base priority");
     expect(taskList[0].state == TASK_READY, "new task starts READY");
     expect(taskList[0].sleepTicks == 0, "new task starts with no sleep ticks");
 
