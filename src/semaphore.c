@@ -98,11 +98,27 @@ void semaphoreWait(semaphore *s, Task *t)
     t->state = TASK_BLOCKED;
     s->waitingTasks[s->waitingCount++] = t;
 
-    if (currentTaskIndex == t->taskId)
+    while (currentTaskIndex == t->taskId)
     {
         contextSwitchToScheduler(t);
         if (t->semaphoreGrant == s)
+        {
             t->semaphoreGrant = NULL;
+            return;
+        }
+        if (s->count > 0)
+        {
+            s->count--;
+            return;
+        }
+        discardStaleWaiters(s);
+        if (s->waitingCount >= MAX_TASKS)
+        {
+            printf("[SEMAPHORE] Wait queue full; task %s was not blocked\n", t->taskName);
+            return;
+        }
+        t->state = TASK_BLOCKED;
+        s->waitingTasks[s->waitingCount++] = t;
     }
 }
 

@@ -6,8 +6,6 @@
 #include "scheduler.h"
 #include "utils.h"
 
-#define MAX_TASKS 10
-
 Task taskList[MAX_TASKS];
 int taskCount = 0;
 extern int currentTaskIndex;
@@ -23,7 +21,8 @@ void createTask(void (*taskFunction)(void), const char *name, int priority)
     Task *task = &taskList[taskCount];
 
     task->taskId = taskCount;
-    strncpy(task->taskName, name, sizeof(task->taskName) - 1);
+    const char *safeName = name != NULL ? name : "";
+    strncpy(task->taskName, safeName, sizeof(task->taskName) - 1);
     task->taskName[sizeof(task->taskName) - 1] = '\0';
     task->taskFunction = taskFunction;
     task->state = TASK_READY; 

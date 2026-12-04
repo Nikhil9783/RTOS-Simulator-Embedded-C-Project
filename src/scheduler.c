@@ -117,6 +117,13 @@ void runScheduler()
                taskList[selected].taskName,
                taskList[selected].currentPriority);
 
+        if (!taskList[selected].contextInitialized)
+        {
+            taskList[selected].state = TASK_TERMINATED;
+            currentTaskIndex = -1;
+            return;
+        }
+
         // Run or resume the task until it yields, sleeps, or terminates.
         contextSwitchToTask(&taskList[selected]);
 

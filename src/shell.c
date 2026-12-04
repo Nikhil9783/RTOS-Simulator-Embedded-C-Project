@@ -1,14 +1,41 @@
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "context.h"
 #include "interrupt.h"
 #include "mempool.h"
-#include "mempool.h"
 #include "scheduler.h"
 #include "shell.h"
 #include "task.h"
 #include "utils.h"
+
+static int parseNonNegativeInt(const char *text, int *outValue)
+{
+    if (text == NULL || outValue == NULL)
+        return 0;
+
+    while (isspace((unsigned char)*text))
+        text++;
+    if (*text == '\0' || *text == '-')
+        return 0;
+
+    errno = 0;
+    char *end = NULL;
+    long parsed = strtol(text, &end, 10);
+    if (errno == ERANGE || end == text || parsed < 0 || parsed > INT_MAX)
+        return 0;
+
+    while (isspace((unsigned char)*end))
+        end++;
+    if (*end != '\0')
+        return 0;
+
+    *outValue = (int)parsed;
+    return 1;
+}
 
 static char *copyMessageToPool(const char *message)
 {
@@ -54,8 +81,8 @@ static void showStatus(const ShellContext *context)
     printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
            taskCount, context->queue->size, (int)logCount);
     printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
-        printf("[SYSTEM] Message pool: %lu / %d blocks free\n",
-            (unsigned long)mempool_available(), MEMPOOL_BLOCK_COUNT);
+    printf("[SYSTEM] Message pool: %lu / %d blocks free\n",
+           (unsigned long)mempool_available(), MEMPOOL_BLOCK_COUNT);
     puts("[SYSTEM] Task resource usage:");
 
     for (int i = 0; i < taskCount; i++)
@@ -96,7 +123,7 @@ void shellHandleCommand(ShellContext *context, const char *command)
                      "  help                   - Show this help menu\n"
                      "  list                   - List all tasks\n"
                      "  send <message>         - Send message to logger\n"
-                     "  log show|clear         - View or clear the log buffer\n"
+                     "  log show|export        - View or export the log buffer\n"
                      "  status                 - Show system status table\n"
                      "  trigger <taskId>       - Force a task to READY\n"
                      "  trigger interrupt <id> - Fire software ISR\n"
@@ -149,12 +176,24 @@ void shellHandleCommand(ShellContext *context, const char *command)
     }
     else if (!strncmp(command, "trigger interrupt ", 18))
     {
-        triggerInterrupt(atoi(command + 18));
+        int interruptId = 0;
+        if (!parseNonNegativeInt(command + 18, &interruptId))
+            puts("[SHELL] invalid interrupt id");
+        else
+            triggerInterrupt(interruptId);
     }
     else if (!strncmp(command, "trigger ", 8))
     {
-        int id = atoi(command + 8);
-        if (id >= 0 && id < taskCount)
+        int id = 0;
+        if (!parseNonNegativeInt(command + 8, &id) || id >= taskCount)
+        {
+            puts("[SHELL] invalid task id");
+        }
+        else if (taskList[id].state == TASK_TERMINATED)
+        {
+            printf("[SHELL] T[%d] already terminated\n", id);
+        }
+        else
         {
             taskList[id].state = TASK_READY;
             printf("[SHELL] T[%d] READY\n", id);

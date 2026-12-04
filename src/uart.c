@@ -19,7 +19,7 @@ int UART_send(char c){
 }
 
 int UART_receive(char *c){
-    if(rxBuffer.size == 0) return -1;   // no data
+    if(c == NULL || rxBuffer.size == 0) return -1;   // no data or invalid pointer
     *c = rxBuffer.buffer[rxBuffer.head];
     rxBuffer.head = (rxBuffer.head + 1) % UART_BUFFER_SIZE;
     rxBuffer.size--;
@@ -38,5 +38,5 @@ void UART_isr(){
 
         printf("[UART] Transmitted '%c' from Tx to Rx\n", c);
     }
-    else printf("Nothing to transmit or receive");
+    else printf("Nothing to transmit or receive\n");
 }

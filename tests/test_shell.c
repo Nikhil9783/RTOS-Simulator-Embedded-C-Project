@@ -102,9 +102,18 @@ int main(void)
     taskList[1].state = TASK_BLOCKED;
     shellHandleCommand(&context, "trigger 1");
     expect(taskList[1].state == TASK_READY, "trigger command wakes the selected task");
+    taskList[0].state = TASK_BLOCKED;
+    shellHandleCommand(&context, "trigger abc");
+    shellHandleCommand(&context, "trigger -1");
+    expect(taskList[0].state == TASK_BLOCKED, "trigger rejects non-numeric and negative task IDs");
+    taskList[0].state = TASK_TERMINATED;
+    shellHandleCommand(&context, "trigger 0");
+    expect(taskList[0].state == TASK_TERMINATED, "trigger does not resurrect terminated tasks");
     registerInterrupt(0, testInterruptHandler);
     shellHandleCommand(&context, "trigger interrupt 0");
     expect(interruptCalls == 1, "trigger interrupt command dispatches the ISR");
+    shellHandleCommand(&context, "trigger interrupt abc");
+    expect(interruptCalls == 1, "trigger interrupt rejects non-numeric interrupt IDs");
 
     shellHandleCommand(&context, "status");
     shellHandleCommand(&context, "clear");

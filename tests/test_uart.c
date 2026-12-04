@@ -16,6 +16,7 @@ int main(void)
     char received;
 
     UART_init();
+    expect(UART_receive(NULL) == -1, "null output pointer is rejected");
     expect(UART_receive(&received) == -1, "empty receive is rejected");
 
     expect(UART_send('A') == 0, "UART accepts a character");

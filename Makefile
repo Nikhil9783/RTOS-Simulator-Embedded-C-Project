@@ -15,7 +15,7 @@ endif
 
 all: $(OUT)			# 	Compiles the files into an output file called rtos
 $(OUT): $(SRC) $(LOG_SRC)
-	        $(CC) $(CFLAGS) -o $(OUT) $(SRC) src/log.c
+	        $(CC) $(CFLAGS) -o $(OUT) $(SRC) $(LOG_SRC)
 
 clean: 	# 	Optional target to remove the executable
 	-$(CLEAN_COMMAND) $(CLEAN_FILES)
