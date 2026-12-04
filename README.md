@@ -47,7 +47,6 @@ This repository is built to teach the core concepts of operating systems and rea
   - Task states: `READY`, `RUNNING`, `BLOCKED`, `SLEEPING`, `TERMINATED`
   - Priority-based scheduler with round-robin tie-break
   - Cooperative task contexts with per-task stacks; tasks resume after `yield()` or `taskSleep()`
-  - Peak stack-usage watermark reporting on POSIX `ucontext` builds
   - Idle task + CPU usage monitoring
 
 - **IPC & sync**
@@ -101,7 +100,7 @@ High-level components:
                v              |
 +---------------------+   +---------------------+
 |    Data Logger      |<--| Message Queue       |
-| (Logs temperature)  |   | (IPC mechanism)     |
+| (Logs queued events)|   | (IPC mechanism)     |
 +---------------------+   +---------------------+
                ^
                |
@@ -117,7 +116,7 @@ High-level components:
 ### Prerequisites
 
 - **Linux / macOS**: `gcc`, `make`
-- Windows: MSYS2 with `base-devel`, `gcc`, `make`
+- **Windows**: MSYS2 UCRT64 (`mingw-w64-ucrt-x86_64-gcc`) using `mingw32-make` from PowerShell or CMD
 
 ### Build
 
@@ -126,12 +125,15 @@ git clone https://github.com/Nikhil9783/RTOS-Simulator-Embedded-C-Project.git
 cd RTOS-Simulator-Embedded-C-Project
 make clean
 make
+make test
 ./rtos
 ```
 
+*(On Windows PowerShell/CMD, substitute `mingw32-make` for `make` and `.\rtos.exe` for `./rtos`.)*
+
 ## ESP32 demo port
 
-An ESP-IDF 5.x demo using the ESP32's native FreeRTOS is available in [ports/esp32/README.md](ports/esp32/README.md). It demonstrates tasks, a queue, a mutex, a timer, a GPIO LED, a button interrupt, and raw ADC sensor reads. It is a separate hardware demo and does not compile or run the host simulator's custom context-switch backend on the MCU.
+An ESP-IDF 5.x demo using the ESP32's native FreeRTOS is available in [ports/esp32/README.md](ports/esp32/README.md). It demonstrates tasks, a queue, a mutex, a timer, a GPIO LED, a debounced button interrupt, and ADC1 sensor reads (with eFuse calibration when available). It is a separate hardware demo and does not compile or run the host simulator's custom context-switch backend on the MCU.
 
 Build and flash it from an ESP-IDF terminal:
 
@@ -183,7 +185,11 @@ Sample POSIX status output (measurements vary by run):
 [SCHEDULER] Running: NetListener (Priority: 1)
 [NET] Sent: Net Event #1
 [SHELL] >>> status
+┌────────┬───────┬────────┐
+│ Tasks  │ Queue │ Logs   │
+├────────┼───────┼────────┤
 │      5 │     2 │      1 │
+└────────┴───────┴────────┘
 [SYSTEM] Message pool: 30 / 32 blocks free
 [SYSTEM] Task resource usage:
   NetListener: stack 512 / 65408 bytes, guard OK, simulated memory 64 / 4096 bytes (peak 64)
@@ -191,50 +197,22 @@ Sample POSIX status output (measurements vary by run):
   LED_Blinker: stack 320 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
   ShellTask: stack 768 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
   IdleTask: stack 256 / 65408 bytes, guard OK, simulated memory 0 / 4096 bytes (peak 0)
-
-[MUTEX] Task HighPriority blocked on LowPriority; owner priority is now 5
-
 ```
 ---
 
 ## Tests & Continuous Integration
 
-This project uses **GitHub Actions** for automated Continuous Integration (CI).  
-Every time code is pushed or a pull request is opened, GitHub automatically:
+This project uses **GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) for automated Continuous Integration (CI).
+Every time code is pushed or a pull request is opened against `main`, GitHub automatically:
 
-- **Builds** the RTOS Simulator on a fresh environment  
-- **Runs** the unit-test suite on Ubuntu and Windows
+- **Builds** the RTOS Simulator and runs all **13 unit/integration tests** with `-Wall -Wextra -Werror` on Ubuntu and Windows
 - **Runs** a short simulator smoke test on Linux
-- **Runs** ASan/UBSan builds and memory-module tests on Ubuntu
+- **Runs** ASan/UBSan builds and all **13 tests** on Ubuntu
 - **Builds** the separate ESP32 demo with ESP-IDF 5.3
 
 The tests cover task creation and scheduling, context interleaving, tick timing, IPC FIFO and wrap-around, shell commands, semaphore and mutex behavior, UART ring-buffer wrap-around, memory-pool exhaustion, interrupts, timers, and CSV export.
 
----
-
-### 📌 CI Status  
 ![CI Status](https://github.com/Nikhil9783/RTOS-Simulator-Embedded-C-Project/actions/workflows/ci.yml/badge.svg)
-
----
-
-### 📂 How It Works  
-- The workflow file is located in `.github/workflows/ci.yml`  
-- It runs the build using GCC inside a Linux runner  
-- Any compilation failure will **break the build** and mark the commit as ❌  
-
----
-
-### ▶️ Running Locally  
-If you want to check the build on your own system:  
-
-```bash
-make clean
-make
-make test
-
-# Run the simulator
-./rtos
-```
 
 ---
 
@@ -243,21 +221,19 @@ make test
 ### Limitations
 
 - The main simulator is host-based; the separate ESP32 port is a FreeRTOS demonstration, not a port of the host scheduler. Host timing and power states are approximated.
-
 - Switching is cooperative, not preemptive: tasks must yield, sleep, or otherwise return control to the scheduler.
 - Context implementation is platform-specific: Windows Fibers and POSIX `ucontext` are used; other platforms need a backend.
-
-- Each task has a fixed 64 KiB stack. Windows Fiber stacks are managed by Windows, so the simulator reports their watermark as unavailable.
-- POSIX stack guards are best-effort checks at cooperative switch points; they are not hardware protection and cannot recover from every overflow. Windows Fiber stack guard/watermark details are unavailable to this simulator.
+- Each task has a fixed 64 KiB stack. POSIX `ucontext` builds check best-effort stack guards and watermarks at cooperative switch points; Windows Fiber stacks are OS-managed, so guard and watermark details are unavailable.
 - Each task starts with a 4 KiB simulated memory quota. Reservations are accounting only; they do not isolate or cap the host process heap.
 - The in-memory log retains at most 50 entries; older entries are overwritten as new messages arrive.
 - Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
 
-## License
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for the original copyright notice and full terms.
-
-This repository is published under the original MIT license with repository-specific documentation and configuration updates.
-
 ### Planned improvements
 
 - Add sensor-specific conversion and filtering to the ESP32 ADC demo
+
+---
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for full terms.
