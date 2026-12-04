@@ -124,6 +124,13 @@ void runScheduler()
         if (stackUsage > taskList[selected].peakStackUsage)
             taskList[selected].peakStackUsage = stackUsage;
 
+        if (contextStackGuardSupported() && !contextStackGuardIntact(&taskList[selected]))
+        {
+            printf("[STACK] Overflow guard corrupted for task %s; terminating task\n",
+                   taskList[selected].taskName);
+            taskList[selected].state = TASK_TERMINATED;
+        }
+
         currentTaskIndex = -1;
         if (taskList[selected].state == TASK_RUNNING)
         {

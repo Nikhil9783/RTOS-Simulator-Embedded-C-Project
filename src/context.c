@@ -67,11 +67,34 @@ size_t contextStackHighWater(const Task *task)
     return 0;
 }
 
+int contextStackGuardSupported(void)
+{
+    return 0;
+}
+
+int contextStackGuardIntact(const Task *task)
+{
+    (void)task;
+    return 0;
+}
+
 #else
 #include <ucontext.h>
 #include "scheduler.h"
 
 static ucontext_t schedulerContext;
+
+static int stackGrowsDownFrom(volatile unsigned char *parentAddress)
+{
+    volatile unsigned char child;
+    return (uintptr_t)&child < (uintptr_t)parentAddress;
+}
+
+static int stackGrowsDown(void)
+{
+    volatile unsigned char parent;
+    return stackGrowsDownFrom(&parent);
+}
 
 static void startTaskContext(void)
 {
@@ -83,12 +106,18 @@ int contextInitTask(Task *task)
     if (task == NULL)
         return 0;
 
+    size_t usableStackSize = sizeof(task->stack) - TASK_STACK_GUARD_SIZE;
     memset(task->stack, 0xDE, sizeof(task->stack));
+    if (stackGrowsDown())
+        memset(task->stack, 0xA5, TASK_STACK_GUARD_SIZE);
+    else
+        memset(task->stack + usableStackSize, 0xA5, TASK_STACK_GUARD_SIZE);
     if (getcontext(&task->nativeContext) == -1)
         return 0;
 
-    task->nativeContext.uc_stack.ss_sp = task->stack;
-    task->nativeContext.uc_stack.ss_size = sizeof(task->stack);
+    task->nativeContext.uc_stack.ss_sp = task->stack +
+        (stackGrowsDown() ? TASK_STACK_GUARD_SIZE : 0);
+    task->nativeContext.uc_stack.ss_size = usableStackSize;
     task->nativeContext.uc_stack.ss_flags = 0;
     task->nativeContext.uc_link = &schedulerContext;
     makecontext(&task->nativeContext, startTaskContext, 0);
@@ -114,18 +143,6 @@ void contextDestroyTask(Task *task)
         task->contextInitialized = 0;
 }
 
-static int stackGrowsDownFrom(volatile unsigned char *parentAddress)
-{
-    volatile unsigned char child;
-    return (uintptr_t)&child < (uintptr_t)parentAddress;
-}
-
-static int stackGrowsDown(void)
-{
-    volatile unsigned char parent;
-    return stackGrowsDownFrom(&parent);
-}
-
 int contextStackWatermarkSupported(void)
 {
     return 1;
@@ -136,19 +153,38 @@ size_t contextStackHighWater(const Task *task)
     if (task == NULL)
         return 0;
 
+    size_t usableStackSize = sizeof(task->stack) - TASK_STACK_GUARD_SIZE;
     size_t untouched = 0;
     if (stackGrowsDown())
     {
-        while (untouched < sizeof(task->stack) && task->stack[untouched] == 0xDE)
+        while (untouched < usableStackSize &&
+               task->stack[TASK_STACK_GUARD_SIZE + untouched] == 0xDE)
             untouched++;
     }
     else
     {
-        while (untouched < sizeof(task->stack) &&
-               task->stack[sizeof(task->stack) - untouched - 1] == 0xDE)
+        while (untouched < usableStackSize && task->stack[usableStackSize - untouched - 1] == 0xDE)
             untouched++;
     }
 
-    return sizeof(task->stack) - untouched;
+    return usableStackSize - untouched;
+}
+
+int contextStackGuardSupported(void)
+{
+    return 1;
+}
+
+int contextStackGuardIntact(const Task *task)
+{
+    if (task == NULL)
+        return 0;
+
+    size_t guardStart = stackGrowsDown() ? 0 : sizeof(task->stack) - TASK_STACK_GUARD_SIZE;
+    for (size_t i = 0; i < TASK_STACK_GUARD_SIZE; i++)
+        if (task->stack[guardStart + i] != 0xA5)
+            return 0;
+
+    return 1;
 }
 #endif

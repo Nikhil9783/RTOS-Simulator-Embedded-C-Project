@@ -66,6 +66,8 @@ This repository is built to teach the core concepts of operating systems and rea
 - **Diagnostics**
   - Log buffer for sensor data
   - `status` reports task, queue, and log counts; peak stack usage is available with POSIX `ucontext`
+  - POSIX task stack guards are checked when tasks return to the scheduler
+  - Simulated per-task memory quotas track current and peak reservations
   - Tick count and estimated CPU usage are printed by the main loop
 
 ---
@@ -210,11 +212,9 @@ gcc -o rtos src/*.c -Iinclude
 - Context implementation is platform-specific: Windows Fibers and POSIX `ucontext` are used; other platforms need a backend.
 
 - Each task has a fixed 64 KiB stack. Windows Fiber stacks are managed by Windows, so the simulator reports their watermark as unavailable.
+- POSIX stack guards are best-effort checks at cooperative switch points; they are not hardware protection and cannot recover from every overflow. Windows Fiber stack guard/watermark details are unavailable to this simulator.
+- Each task starts with a 4 KiB simulated memory quota. Reservations are accounting only; they do not isolate or cap the host process heap.
 - Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
-
-### Planned / nice-to-have
-
-- Add stack overflow guards and enforce per-task memory limits
 
 ## License
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for the original copyright notice and full terms.
@@ -224,6 +224,8 @@ This repository is published under the original MIT license with repository-spec
 ### Planned improvements
 
 - Add log rotation for long-running sessions
+
+- Connect per-task memory quota accounting to memory-pool allocations
 
 - Add integration tests for the interactive shell and runtime logging
 

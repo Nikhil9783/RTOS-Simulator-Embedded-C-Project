@@ -33,6 +33,9 @@ void createTask(void (*taskFunction)(void), const char *name, int priority)
     task->ownedMutexCount = 0;
     task->waitingOnMutex = NULL;
     task->semaphoreGrant = NULL;
+    task->memoryLimit = TASK_DEFAULT_MEMORY_LIMIT;
+    task->memoryUsed = 0;
+    task->peakMemoryUsage = 0;
     for (int i = 0; i < MAX_TASKS; i++)
         task->ownedMutexes[i] = NULL;
     task->peakStackUsage = 0;
@@ -107,4 +110,34 @@ void taskSleep(int ticks)
         printf("[SLEEP] Task %s sleeping for %d ticks\n", task->taskName, ticks);
         contextSwitchToScheduler(task);
     }
+}
+
+int taskSetMemoryLimit(Task *task, size_t limit)
+{
+    if (task == NULL || limit < task->memoryUsed)
+        return -1;
+
+    task->memoryLimit = limit;
+    return 0;
+}
+
+int taskMemoryReserve(Task *task, size_t bytes)
+{
+    if (task == NULL || task->memoryUsed > task->memoryLimit ||
+        bytes > task->memoryLimit - task->memoryUsed)
+        return -1;
+
+    task->memoryUsed += bytes;
+    if (task->memoryUsed > task->peakMemoryUsage)
+        task->peakMemoryUsage = task->memoryUsed;
+    return 0;
+}
+
+int taskMemoryRelease(Task *task, size_t bytes)
+{
+    if (task == NULL || bytes > task->memoryUsed)
+        return -1;
+
+    task->memoryUsed -= bytes;
+    return 0;
 }

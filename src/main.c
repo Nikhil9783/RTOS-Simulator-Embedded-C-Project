@@ -321,16 +321,29 @@ void task_shell()
                 printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
                        taskCount, queue.size, logIndex);
                 printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
-                if (contextStackWatermarkSupported())
+                puts("[SYSTEM] Task resource usage:");
+                for (int i = 0; i < taskCount; i++)
                 {
-                    puts("[SYSTEM] Peak task stack usage:");
-                    for (int i = 0; i < taskCount; i++)
-                           printf("  %s: %lu / %d bytes\n", taskList[i].taskName,
-                               (unsigned long)taskList[i].peakStackUsage, TASK_STACK_SIZE);
-                }
-                else
-                {
-                    puts("[SYSTEM] Task stack watermark unavailable with Windows Fibers");
+                    if (contextStackWatermarkSupported())
+                    {
+                        const char *guardStatus = contextStackGuardIntact(&taskList[i]) ? "OK" : "CORRUPTED";
+                        printf("  %s: stack %lu / %d bytes, guard %s, simulated memory %lu / %lu bytes (peak %lu)\n",
+                               taskList[i].taskName,
+                               (unsigned long)taskList[i].peakStackUsage,
+                               TASK_STACK_SIZE - TASK_STACK_GUARD_SIZE,
+                               guardStatus,
+                               (unsigned long)taskList[i].memoryUsed,
+                               (unsigned long)taskList[i].memoryLimit,
+                               (unsigned long)taskList[i].peakMemoryUsage);
+                    }
+                    else
+                    {
+                        printf("  %s: stack/guard unavailable, simulated memory %lu / %lu bytes (peak %lu)\n",
+                               taskList[i].taskName,
+                               (unsigned long)taskList[i].memoryUsed,
+                               (unsigned long)taskList[i].memoryLimit,
+                               (unsigned long)taskList[i].peakMemoryUsage);
+                    }
                 }
             }
             else if (!strncmp(cmd, "trigger interrupt ", 18))

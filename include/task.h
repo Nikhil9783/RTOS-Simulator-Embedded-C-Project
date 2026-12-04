@@ -2,6 +2,8 @@
 #define TASK_H
 #define MAX_TASKS 10
 #define TASK_STACK_SIZE (64 * 1024)
+#define TASK_STACK_GUARD_SIZE 128
+#define TASK_DEFAULT_MEMORY_LIMIT (4 * 1024)
 
 #include <stddef.h>
 
@@ -32,6 +34,9 @@ typedef struct {
     int ownedMutexCount;
     Mutex *waitingOnMutex;
     Semaphore *semaphoreGrant;
+    size_t memoryLimit;
+    size_t memoryUsed;
+    size_t peakMemoryUsage;
 #if defined(_WIN32)
     void *nativeContext;
 #else
@@ -49,4 +54,7 @@ void createTask(void (*taskFunction)(void), const char* name, int priority);
 const char* getTaskStateName(TaskState s);
 void yield();
 void taskSleep(int ticks);
+int taskSetMemoryLimit(Task *task, size_t limit);
+int taskMemoryReserve(Task *task, size_t bytes);
+int taskMemoryRelease(Task *task, size_t bytes);
 #endif

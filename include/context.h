@@ -10,6 +10,8 @@ void contextSwitchToScheduler(Task *task);
 void contextDestroyTask(Task *task);
 int contextStackWatermarkSupported(void);
 size_t contextStackHighWater(const Task *task);
+int contextStackGuardSupported(void);
+int contextStackGuardIntact(const Task *task);
 void taskContextEntry(int taskId);
 
 #endif
