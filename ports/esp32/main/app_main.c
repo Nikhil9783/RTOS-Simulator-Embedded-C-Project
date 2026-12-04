@@ -1,7 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include "esp_adc/adc_oneshot.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -21,8 +24,13 @@ static SemaphoreHandle_t logMutex;
 static TaskHandle_t timerReportTaskHandle;
 static esp_timer_handle_t tickTimer;
 static adc_oneshot_unit_handle_t sensorAdc;
+static adc_cali_handle_t sensorCalibration;
+static bool sensorCalibrationAvailable;
 static portMUX_TYPE tickMux = portMUX_INITIALIZER_UNLOCKED;
+static portMUX_TYPE buttonMux = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t systemTicks;
+static TickType_t lastButtonTick;
+static bool hasButtonTick;
 
 typedef struct
 {
@@ -107,8 +115,17 @@ static void sensorTask(void *argument)
                                              (adc_channel_t)CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL,
                                              &rawValue);
         if (result == ESP_OK)
-            snprintf(message.text, sizeof(message.text), "ADC1 channel %d raw=%d",
-                     CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL, rawValue);
+        {
+            int voltageMillivolts;
+            if (sensorCalibrationAvailable &&
+                adc_cali_raw_to_voltage(sensorCalibration, rawValue, &voltageMillivolts) == ESP_OK)
+                snprintf(message.text, sizeof(message.text),
+                         "ADC1 channel %d raw=%d voltage=%d mV",
+                         CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL, rawValue, voltageMillivolts);
+            else
+                snprintf(message.text, sizeof(message.text), "ADC1 channel %d raw=%d (uncalibrated)",
+                         CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL, rawValue);
+        }
         else
             snprintf(message.text, sizeof(message.text), "ADC read failed: %s",
                      esp_err_to_name(result));
@@ -123,9 +140,25 @@ static void sensorTask(void *argument)
 static void buttonIsr(void *argument)
 {
     (void)argument;
+    static const TickType_t debounceTicks = pdMS_TO_TICKS(200);
+    TickType_t now = xTaskGetTickCountFromISR();
+    bool acceptEvent;
+    portENTER_CRITICAL_ISR(&buttonMux);
+    acceptEvent = !hasButtonTick || (TickType_t)(now - lastButtonTick) >= debounceTicks;
+    if (acceptEvent)
+    {
+        hasButtonTick = true;
+        lastButtonTick = now;
+    }
+    portEXIT_CRITICAL_ISR(&buttonMux);
+
+    if (!acceptEvent)
+        return;
+
     const DemoMessage event = {.text = "Button pressed"};
     BaseType_t higherPriorityTaskWoken = pdFALSE;
-    (void)xQueueSendFromISR(messageQueue, &event, &higherPriorityTaskWoken);
+    if (xQueueSendFromISR(messageQueue, &event, &higherPriorityTaskWoken) != pdPASS)
+        return;
     if (higherPriorityTaskWoken == pdTRUE)
         portYIELD_FROM_ISR();
 }
@@ -144,6 +177,21 @@ static void configureSensor(void)
     };
     ESP_ERROR_CHECK(adc_oneshot_config_channel(
         sensorAdc, (adc_channel_t)CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL, &channelConfig));
+
+#if ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
+    const adc_cali_line_fitting_config_t calibrationConfig = {
+        .unit_id = ADC_UNIT_1,
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+        .default_vref = 0,
+    };
+    if (adc_cali_create_scheme_line_fitting(&calibrationConfig, &sensorCalibration) == ESP_OK)
+        sensorCalibrationAvailable = true;
+    else
+        ESP_LOGW(TAG, "ADC calibration unavailable; reporting raw readings");
+#else
+    ESP_LOGW(TAG, "ADC calibration scheme unsupported; reporting raw readings");
+#endif
 }
 
 static void configureButton(void)

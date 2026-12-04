@@ -240,4 +240,4 @@ This repository is published under the original MIT license with repository-spec
 
 ### Planned improvements
 
-- Add button debouncing and calibrated sensor conversion to the ESP32 demo
+- Add sensor-specific conversion and filtering to the ESP32 ADC demo
