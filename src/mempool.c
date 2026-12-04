@@ -1,9 +1,11 @@
 #include <stdint.h>
 #include <string.h>
 #include "mempool.h"
+#include "scheduler.h"
 
 static unsigned char pool[MEMPOOL_BLOCK_COUNT][MEMPOOL_BLOCK_SIZE];
 static unsigned char allocated[MEMPOOL_BLOCK_COUNT];
+static Task *blockOwners[MEMPOOL_BLOCK_COUNT];
 static void *freeHead;
 static size_t availableBlocks;
 static int initialized;
@@ -27,12 +29,22 @@ static int getBlockIndex(const void *block, size_t *index)
 
 void mempool_init(void)
 {
+    if (initialized)
+    {
+        for (size_t i = 0; i < MEMPOOL_BLOCK_COUNT; i++)
+            if (allocated[i] && blockOwners[i] != NULL)
+                taskMemoryRelease(blockOwners[i], MEMPOOL_BLOCK_SIZE);
+    }
+
     freeHead = NULL;
     availableBlocks = MEMPOOL_BLOCK_COUNT;
     initialized = 1;
 
     for (size_t i = 0; i < MEMPOOL_BLOCK_COUNT; i++)
+    {
         allocated[i] = 0;
+        blockOwners[i] = NULL;
+    }
 
     for (size_t i = MEMPOOL_BLOCK_COUNT; i > 0; i--)
     {
@@ -44,6 +56,15 @@ void mempool_init(void)
 
 void *mempool_alloc(void)
 {
+    Task *owner = NULL;
+    if (currentTaskIndex >= 0 && currentTaskIndex < taskCount)
+        owner = &taskList[currentTaskIndex];
+
+    return mempool_allocForTask(owner);
+}
+
+void *mempool_allocForTask(Task *owner)
+{
     if (!initialized || freeHead == NULL)
         return NULL;
 
@@ -52,8 +73,12 @@ void *mempool_alloc(void)
     if (!getBlockIndex(block, &index) || allocated[index])
         return NULL;
 
+    if (owner != NULL && taskMemoryReserve(owner, MEMPOOL_BLOCK_SIZE) != 0)
+        return NULL;
+
     memcpy(&freeHead, block, sizeof(freeHead));
     allocated[index] = 1;
+    blockOwners[index] = owner;
     availableBlocks--;
     return block;
 }
@@ -64,9 +89,14 @@ int mempool_free(void *block)
     if (!initialized || !getBlockIndex(block, &index) || !allocated[index])
         return -1;
 
+    if (blockOwners[index] != NULL &&
+        taskMemoryRelease(blockOwners[index], MEMPOOL_BLOCK_SIZE) != 0)
+        return -1;
+
     memcpy(block, &freeHead, sizeof(freeHead));
     freeHead = block;
     allocated[index] = 0;
+    blockOwners[index] = NULL;
     availableBlocks++;
     return 0;
 }

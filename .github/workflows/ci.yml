@@ -56,7 +56,7 @@ jobs:
         gcc $flags tests/test_interrupt_timer.c src/interrupt.c src/timer.c -o test-interrupt-timer-sanitized
         gcc $flags tests/test_uart.c src/uart.c -o test-uart-sanitized
         gcc $flags tests/test_log.c src/log.c -o test-log-sanitized
-        gcc $flags tests/test_mempool.c src/mempool.c src/ipc.c -o test-mempool-sanitized
+        gcc $flags tests/test_mempool.c src/mempool.c src/ipc.c src/task.c src/scheduler.c src/context.c src/timer.c -o test-mempool-sanitized
         ./test-ipc-sanitized
         ./test-interrupt-timer-sanitized
         ./test-uart-sanitized

@@ -67,5 +67,5 @@ test_context: tests/test_context.c src/task.c src/scheduler.c src/context.c src/
 test_mutex: tests/test_mutex.c src/mutex.c src/task.c src/scheduler.c src/context.c src/timer.c
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_mempool: tests/test_mempool.c src/mempool.c src/ipc.c
+test_mempool: tests/test_mempool.c src/mempool.c src/ipc.c src/task.c src/scheduler.c src/context.c src/timer.c
 	$(CC) $(CFLAGS) -o $@ $^

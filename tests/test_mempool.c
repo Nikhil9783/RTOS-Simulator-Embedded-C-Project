@@ -3,6 +3,7 @@
 #include <string.h>
 #include "ipc.h"
 #include "mempool.h"
+#include "scheduler.h"
 
 static void expect(int condition, const char *message)
 {
@@ -19,11 +20,41 @@ int main(void)
     MessageQueue queue;
     void *received = NULL;
 
+        createTask(NULL, "PoolOwner", 1);
+        createTask(NULL, "PoolConsumer", 1);
+        expect(taskSetMemoryLimit(&taskList[0], MEMPOOL_BLOCK_SIZE) == 0,
+            "owner accepts a one-block simulated quota");
+
     expect(mempool_available() == 0, "pool reports unavailable before initialization");
     expect(mempool_alloc() == NULL, "allocation fails before initialization");
 
     mempool_init();
     expect(mempool_available() == MEMPOOL_BLOCK_COUNT, "pool starts with all blocks free");
+
+        currentTaskIndex = taskList[0].taskId;
+        void *ownedBlock = mempool_alloc();
+        currentTaskIndex = -1;
+        expect(ownedBlock != NULL, "running task allocates a pool block within its quota");
+        expect(taskList[0].memoryUsed == MEMPOOL_BLOCK_SIZE,
+            "pool allocation charges the allocating task");
+        expect(mempool_allocForTask(&taskList[0]) == NULL,
+            "task quota prevents allocating another pool block");
+        currentTaskIndex = taskList[1].taskId;
+        expect(mempool_free(ownedBlock) == 0, "another task can free the owner's block");
+        currentTaskIndex = -1;
+        expect(taskList[0].memoryUsed == 0,
+            "free releases quota to the original allocating task");
+
+            currentTaskIndex = taskList[0].taskId;
+            ownedBlock = mempool_alloc();
+            currentTaskIndex = -1;
+            expect(ownedBlock != NULL && taskList[0].memoryUsed == MEMPOOL_BLOCK_SIZE,
+                "task quota is charged before pool reset");
+            mempool_init();
+            expect(taskList[0].memoryUsed == 0,
+                "pool reinitialization releases outstanding owner quota");
+            expect(mempool_available() == MEMPOOL_BLOCK_COUNT,
+                "pool reinitialization restores every block");
 
     for (size_t i = 0; i < MEMPOOL_BLOCK_COUNT; i++)
     {

@@ -67,7 +67,7 @@ This repository is built to teach the core concepts of operating systems and rea
   - Circular log buffer retains the latest 50 messages and exports them to CSV
   - `status` reports task, queue, and log counts; peak stack usage is available with POSIX `ucontext`
   - POSIX task stack guards are checked when tasks return to the scheduler
-  - Simulated per-task memory quotas track current and peak reservations
+  - Simulated per-task memory quotas track current and peak reservations, including owned memory-pool blocks
   - Tick count and estimated CPU usage are printed by the main loop
 
 ---
@@ -223,8 +223,6 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for the o
 This repository is published under the original MIT license with repository-specific documentation and configuration updates.
 
 ### Planned improvements
-
-- Connect per-task memory quota accounting to memory-pool allocations
 
 - Add integration tests for the interactive shell and runtime logging
 
