@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include "esp_adc/adc_oneshot.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -19,6 +20,7 @@ static QueueHandle_t messageQueue;
 static SemaphoreHandle_t logMutex;
 static TaskHandle_t timerReportTaskHandle;
 static esp_timer_handle_t tickTimer;
+static adc_oneshot_unit_handle_t sensorAdc;
 static portMUX_TYPE tickMux = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t systemTicks;
 
@@ -93,6 +95,71 @@ static void ledTask(void *argument)
     }
 }
 
+static void sensorTask(void *argument)
+{
+    (void)argument;
+
+    for (;;)
+    {
+        int rawValue = 0;
+        DemoMessage message;
+        esp_err_t result = adc_oneshot_read(sensorAdc,
+                                             (adc_channel_t)CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL,
+                                             &rawValue);
+        if (result == ESP_OK)
+            snprintf(message.text, sizeof(message.text), "ADC1 channel %d raw=%d",
+                     CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL, rawValue);
+        else
+            snprintf(message.text, sizeof(message.text), "ADC read failed: %s",
+                     esp_err_to_name(result));
+
+        if (xQueueSend(messageQueue, &message, pdMS_TO_TICKS(100)) != pdPASS)
+            logMessage(ESP_LOG_WARN, "sensor", "message queue is full");
+
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+}
+
+static void buttonIsr(void *argument)
+{
+    (void)argument;
+    const DemoMessage event = {.text = "Button pressed"};
+    BaseType_t higherPriorityTaskWoken = pdFALSE;
+    (void)xQueueSendFromISR(messageQueue, &event, &higherPriorityTaskWoken);
+    if (higherPriorityTaskWoken == pdTRUE)
+        portYIELD_FROM_ISR();
+}
+
+static void configureSensor(void)
+{
+    const adc_oneshot_unit_init_cfg_t unitConfig = {
+        .unit_id = ADC_UNIT_1,
+        .ulp_mode = ADC_ULP_MODE_DISABLE,
+    };
+    ESP_ERROR_CHECK(adc_oneshot_new_unit(&unitConfig, &sensorAdc));
+
+    const adc_oneshot_chan_cfg_t channelConfig = {
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(
+        sensorAdc, (adc_channel_t)CONFIG_RTOS_PORT_SENSOR_ADC_CHANNEL, &channelConfig));
+}
+
+static void configureButton(void)
+{
+    const gpio_config_t buttonConfig = {
+        .pin_bit_mask = 1ULL << CONFIG_RTOS_PORT_BUTTON_GPIO,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_NEGEDGE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&buttonConfig));
+    ESP_ERROR_CHECK(gpio_install_isr_service(0));
+    ESP_ERROR_CHECK(gpio_isr_handler_add(CONFIG_RTOS_PORT_BUTTON_GPIO, buttonIsr, NULL));
+}
+
 static void tickTimerCallback(void *argument)
 {
     (void)argument;
@@ -134,15 +201,19 @@ void app_main(void)
     };
     ESP_ERROR_CHECK(gpio_config(&ledConfig));
     ESP_ERROR_CHECK(gpio_set_level(CONFIG_RTOS_PORT_LED_GPIO, 0));
+    configureSensor();
 
     messageQueue = xQueueCreate(MESSAGE_QUEUE_LENGTH, sizeof(DemoMessage));
     logMutex = xSemaphoreCreateMutex();
     if (messageQueue == NULL || logMutex == NULL)
         abort();
 
+    configureButton();
+
     if (xTaskCreate(networkTask, "network", TASK_STACK_BYTES, NULL, 4, NULL) != pdPASS ||
         xTaskCreate(loggerTask, "logger", TASK_STACK_BYTES, NULL, 4, NULL) != pdPASS ||
         xTaskCreate(ledTask, "led", TASK_STACK_BYTES, NULL, 3, NULL) != pdPASS ||
+        xTaskCreate(sensorTask, "sensor", TASK_STACK_BYTES, NULL, 3, NULL) != pdPASS ||
         xTaskCreate(timerReportTask, "timer_report", TASK_STACK_BYTES, NULL, 3,
                     &timerReportTaskHandle) != pdPASS)
         abort();

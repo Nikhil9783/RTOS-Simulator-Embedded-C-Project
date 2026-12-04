@@ -130,7 +130,7 @@ make
 
 ## ESP32 demo port
 
-An ESP-IDF 5.x demo using the ESP32's native FreeRTOS is available in [ports/esp32/README.md](ports/esp32/README.md). It demonstrates tasks, a queue, a mutex, a timer, and a GPIO LED. It is a separate hardware demo and does not compile or run the host simulator's custom context-switch backend on the MCU.
+An ESP-IDF 5.x demo using the ESP32's native FreeRTOS is available in [ports/esp32/README.md](ports/esp32/README.md). It demonstrates tasks, a queue, a mutex, a timer, a GPIO LED, a button interrupt, and raw ADC sensor reads. It is a separate hardware demo and does not compile or run the host simulator's custom context-switch backend on the MCU.
 
 Build and flash it from an ESP-IDF terminal:
 
@@ -240,4 +240,4 @@ This repository is published under the original MIT license with repository-spec
 
 ### Planned improvements
 
-- Expand the ESP32 demo to use a physical button interrupt and sensor peripheral
+- Add button debouncing and calibrated sensor conversion to the ESP32 demo

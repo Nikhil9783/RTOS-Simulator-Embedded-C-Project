@@ -7,6 +7,8 @@ This standalone ESP-IDF project demonstrates the simulator's task and peripheral
 - A network-event producer and logger connected by a FreeRTOS queue
 - A mutex protecting shared log output (FreeRTOS mutexes provide priority inheritance)
 - An LED task using a configurable GPIO
+- An active-low GPIO button interrupt that queues a button event from ISR context
+- An ADC1 task that reads a configurable channel and queues raw sensor samples
 - A periodic ESP timer that notifies a reporting task every five ticks
 
 The example uses ESP-IDF and its bundled FreeRTOS implementation. It does not port the host scheduler, host stack watermarking, POSIX APIs, or the host memory pool.
@@ -17,7 +19,7 @@ The example uses ESP-IDF and its bundled FreeRTOS implementation. It does not po
 - An ESP32 development board with a usable LED GPIO
 - USB cable and serial port access for flashing and monitoring
 
-The default LED GPIO is 2. Change it in `idf.py menuconfig` under **Embedded RTOS simulator ESP32 demo** if your board uses another pin.
+Defaults are LED GPIO 2, button GPIO 4 (connect a momentary button to ground), and ADC1 channel 6 (GPIO34 on the original ESP32). Change these in `idf.py menuconfig` under **Embedded RTOS simulator ESP32 demo** to match your board. The ADC value is an uncalibrated raw reading, not a converted voltage or physical unit.
 
 ## Build and flash
 

@@ -2,9 +2,23 @@ menu "Embedded RTOS simulator ESP32 demo"
 
 config RTOS_PORT_LED_GPIO
     int "GPIO used for the demo LED"
-    range 0 39
+    range 0 33
     default 2
     help
         Output pin toggled by the LED demo task. Select a pin supported by your board.
+
+config RTOS_PORT_BUTTON_GPIO
+    int "GPIO used for the active-low user button"
+    range 0 33
+    default 4
+    help
+        Connect a momentary button between this input and ground. The internal pull-up is enabled.
+
+config RTOS_PORT_SENSOR_ADC_CHANNEL
+    int "ADC1 channel connected to the analog sensor"
+    range 0 7
+    default 6
+    help
+        ESP32 ADC1 channel. Channel 6 is GPIO34 on the original ESP32.
 
 endmenu
