@@ -1,10 +1,10 @@
 CC = gcc
 CFLAGS = -Wall -Iinclude  	# 	Show all warnings & include headers from include/ folder
 
-SRC = src/main.c src/task.c src/scheduler.c src/context.c src/ipc.c src/uart.c src/semaphore.c src/mutex.c src/mempool.c src/interrupt.c src/timer.c		# Source files to compile
+SRC = src/main.c src/task.c src/scheduler.c src/context.c src/shell.c src/ipc.c src/uart.c src/semaphore.c src/mutex.c src/mempool.c src/interrupt.c src/timer.c		# Source files to compile
 OUT = rtos
 LOG_SRC = src/log.c
-TEST_BINS = test_scheduler test_scheduler_priority test_ipc test_interrupt_timer test_semaphore test_uart test_log test_task test_tick test_mutex test_mempool test_context
+TEST_BINS = test_scheduler test_scheduler_priority test_ipc test_interrupt_timer test_semaphore test_uart test_log test_task test_tick test_mutex test_mempool test_context test_shell
 ifeq ($(OS),Windows_NT)
 CLEAN_FILES = $(OUT).exe $(addsuffix .exe,$(TEST_BINS))
 CLEAN_COMMAND = del /Q
@@ -33,6 +33,7 @@ test: $(TEST_BINS)
 	./test_mutex
 	./test_mempool
 	./test_context
+	./test_shell
 
 test_scheduler: tests/test_scheduler.c src/task.c src/scheduler.c src/context.c src/timer.c
 	$(CC) $(CFLAGS) -o $@ $^
@@ -68,4 +69,7 @@ test_mutex: tests/test_mutex.c src/mutex.c src/task.c src/scheduler.c src/contex
 	$(CC) $(CFLAGS) -o $@ $^
 
 test_mempool: tests/test_mempool.c src/mempool.c src/ipc.c src/task.c src/scheduler.c src/context.c src/timer.c
+	$(CC) $(CFLAGS) -o $@ $^
+
+test_shell: tests/test_shell.c src/shell.c src/task.c src/scheduler.c src/context.c src/timer.c src/ipc.c src/log.c src/mempool.c src/interrupt.c
 	$(CC) $(CFLAGS) -o $@ $^

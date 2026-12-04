@@ -13,6 +13,7 @@ test_tick
 test_mutex
 test_mempool
 test_context
+test_shell
 rtos_log.csv
 build/
 dist/

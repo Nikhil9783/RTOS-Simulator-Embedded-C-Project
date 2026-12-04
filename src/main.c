@@ -1,6 +1,5 @@
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 #if defined(_WIN32)
 #include <conio.h>
 #include <windows.h>
@@ -18,7 +17,7 @@
 #include "timer.h"
 #include "log.h"
 #include "mempool.h"
-#include "context.h"
+#include "shell.h"
 #include "utils.h"
 
 #define CPU_INTERVAL 10
@@ -240,6 +239,7 @@ void task_shell()
     static char cmd[128];
     static size_t commandLength;
     static int promptShown;
+    ShellContext shellContext = {&queue, &logs};
 
     while (1)
     {
@@ -255,112 +255,7 @@ void task_shell()
         {
             commandLength = 0;
             promptShown = 0;
-            if (!strcmp(cmd, "help"))
-            {
-                puts(
-                    CLR_CYAN "Available commands:\n" CLR_RESET
-                             "  help                   - Show this help menu\n"
-                             "  list                   - List all tasks\n"
-                             "  send <message>         - Send message to logger\n"
-                             "  log show|clear         - View or clear the log buffer\n"
-                             "  status                 - Show system status table\n"
-                             "  trigger <taskId>       - Force a task to READY\n"
-                             "  trigger interrupt <id> - Fire software ISR\n"
-                             "  clear                  - Clear the screen\n");
-            }
-            else if (!strcmp(cmd, "list"))
-            {
-                for (int i = 0; i < taskCount; i++)
-                    printf("T[%d] %s %s Prio=%d\n",
-                           taskList[i].taskId,
-                           taskList[i].taskName,
-                           getTaskStateName(taskList[i].state),
-                           taskList[i].currentPriority);
-            }
-            else if (!strncmp(cmd, "send ", 5))
-            {
-                char *m = copyMessageToPool(cmd + 5);
-                if (m == NULL)
-                    printf("[SHELL] Message too long or pool exhausted\n");
-                else if (sendMessage(&queue, m) == 0)
-                    printf("[SHELL] queued\n");
-                else
-                {
-                    mempool_free(m);
-                    printf("[SHELL] full\n");
-                }
-            }
-            else if (!strcmp(cmd, "log show"))
-            {
-                if (logBufferCount(&logs) == 0)
-                    puts("[SHELL] log empty");
-                else
-                    for (size_t i = 0; i < logBufferCount(&logs); i++)
-                        printf("  [%lu] %s\n", (unsigned long)i, logBufferGet(&logs, i));
-            }
-            else if (!strcmp(cmd, "log export"))
-            {
-                if (exportLogCsv("rtos_log.csv", &logs) == 0)
-                    puts("[SHELL] log exported to rtos_log.csv");
-                else
-                    puts("[SHELL] log export failed");
-            }
-            else if (!strcmp(cmd, "clear"))
-            {
-                printf("\033[2J\033[H");
-            }
-            else if (!strcmp(cmd, "status"))
-            {
-                printTimestamp();
-                printf(CLR_BLUE "┌────────┬───────┬────────┐\n" CLR_RESET);
-                printf(CLR_BLUE "│ Tasks  │ Queue │ Logs   │\n" CLR_RESET);
-                printf(CLR_BLUE "├────────┼───────┼────────┤\n" CLR_RESET);
-                printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
-                      taskCount, queue.size, (int)logBufferCount(&logs));
-                printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
-                puts("[SYSTEM] Task resource usage:");
-                for (int i = 0; i < taskCount; i++)
-                {
-                    if (contextStackWatermarkSupported())
-                    {
-                        const char *guardStatus = contextStackGuardIntact(&taskList[i]) ? "OK" : "CORRUPTED";
-                        printf("  %s: stack %lu / %d bytes, guard %s, simulated memory %lu / %lu bytes (peak %lu)\n",
-                               taskList[i].taskName,
-                               (unsigned long)taskList[i].peakStackUsage,
-                               TASK_STACK_SIZE - TASK_STACK_GUARD_SIZE,
-                               guardStatus,
-                               (unsigned long)taskList[i].memoryUsed,
-                               (unsigned long)taskList[i].memoryLimit,
-                               (unsigned long)taskList[i].peakMemoryUsage);
-                    }
-                    else
-                    {
-                        printf("  %s: stack/guard unavailable, simulated memory %lu / %lu bytes (peak %lu)\n",
-                               taskList[i].taskName,
-                               (unsigned long)taskList[i].memoryUsed,
-                               (unsigned long)taskList[i].memoryLimit,
-                               (unsigned long)taskList[i].peakMemoryUsage);
-                    }
-                }
-            }
-            else if (!strncmp(cmd, "trigger interrupt ", 18))
-            {
-                int id = atoi(cmd + 18);
-                triggerInterrupt(id);
-            }
-            else if (!strncmp(cmd, "trigger ", 8))
-            {
-                int id = atoi(cmd + 8);
-                if (id >= 0 && id < taskCount)
-                {
-                    taskList[id].state = TASK_READY;
-                    printf("[SHELL] T[%d] READY\n", id);
-                }
-            }
-            else if (cmd[0] != '\0')
-            {
-                printf("[SHELL] unknown command\n");
-            }
+            shellHandleCommand(&shellContext, cmd);
         }
         taskSleep(1);
     }

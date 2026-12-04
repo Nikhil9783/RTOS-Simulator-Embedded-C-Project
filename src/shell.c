@@ -1,0 +1,164 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "context.h"
+#include "interrupt.h"
+#include "mempool.h"
+#include "scheduler.h"
+#include "shell.h"
+#include "task.h"
+#include "utils.h"
+
+static char *copyMessageToPool(const char *message)
+{
+    size_t length = strlen(message);
+    if (length >= MEMPOOL_BLOCK_SIZE)
+        return NULL;
+
+    char *copy = mempool_alloc();
+    if (copy != NULL)
+        memcpy(copy, message, length + 1);
+    return copy;
+}
+
+static void showTasks(void)
+{
+    for (int i = 0; i < taskCount; i++)
+        printf("T[%d] %s %s Prio=%d\n",
+               taskList[i].taskId,
+               taskList[i].taskName,
+               getTaskStateName(taskList[i].state),
+               taskList[i].currentPriority);
+}
+
+static void showLog(const LogBuffer *log)
+{
+    size_t count = logBufferCount(log);
+    if (count == 0)
+    {
+        puts("[SHELL] log empty");
+        return;
+    }
+
+    for (size_t i = 0; i < count; i++)
+        printf("  [%lu] %s\n", (unsigned long)i, logBufferGet(log, i));
+}
+
+static void showStatus(const ShellContext *context)
+{
+    size_t logCount = logBufferCount(context->logs);
+    printf(CLR_BLUE "┌────────┬───────┬────────┐\n" CLR_RESET);
+    printf(CLR_BLUE "│ Tasks  │ Queue │ Logs   │\n" CLR_RESET);
+    printf(CLR_BLUE "├────────┼───────┼────────┤\n" CLR_RESET);
+    printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
+           taskCount, context->queue->size, (int)logCount);
+    printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
+    puts("[SYSTEM] Task resource usage:");
+
+    for (int i = 0; i < taskCount; i++)
+    {
+        Task *task = &taskList[i];
+        if (contextStackWatermarkSupported())
+        {
+            const char *guardStatus = contextStackGuardIntact(task) ? "OK" : "CORRUPTED";
+            printf("  %s: stack %lu / %d bytes, guard %s, simulated memory %lu / %lu bytes (peak %lu)\n",
+                   task->taskName,
+                   (unsigned long)task->peakStackUsage,
+                   TASK_STACK_SIZE - TASK_STACK_GUARD_SIZE,
+                   guardStatus,
+                   (unsigned long)task->memoryUsed,
+                   (unsigned long)task->memoryLimit,
+                   (unsigned long)task->peakMemoryUsage);
+        }
+        else
+        {
+            printf("  %s: stack/guard unavailable, simulated memory %lu / %lu bytes (peak %lu)\n",
+                   task->taskName,
+                   (unsigned long)task->memoryUsed,
+                   (unsigned long)task->memoryLimit,
+                   (unsigned long)task->peakMemoryUsage);
+        }
+    }
+}
+
+void shellHandleCommand(ShellContext *context, const char *command)
+{
+    if (context == NULL || command == NULL)
+        return;
+
+    if (!strcmp(command, "help"))
+    {
+        puts(
+            CLR_CYAN "Available commands:\n" CLR_RESET
+                     "  help                   - Show this help menu\n"
+                     "  list                   - List all tasks\n"
+                     "  send <message>         - Send message to logger\n"
+                     "  log show|clear         - View or clear the log buffer\n"
+                     "  status                 - Show system status table\n"
+                     "  trigger <taskId>       - Force a task to READY\n"
+                     "  trigger interrupt <id> - Fire software ISR\n"
+                     "  clear                  - Clear the screen\n");
+    }
+    else if (!strcmp(command, "list"))
+    {
+        showTasks();
+    }
+    else if (!strncmp(command, "send ", 5))
+    {
+        if (context->queue == NULL)
+        {
+            puts("[SHELL] queue unavailable");
+            return;
+        }
+
+        char *message = copyMessageToPool(command + 5);
+        if (message == NULL)
+            puts("[SHELL] Message too long or pool exhausted");
+        else if (sendMessage(context->queue, message) == 0)
+            puts("[SHELL] queued");
+        else
+        {
+            mempool_free(message);
+            puts("[SHELL] full");
+        }
+    }
+    else if (!strcmp(command, "log show"))
+    {
+        showLog(context->logs);
+    }
+    else if (!strcmp(command, "log export"))
+    {
+        if (exportLogCsv("rtos_log.csv", context->logs) == 0)
+            puts("[SHELL] log exported to rtos_log.csv");
+        else
+            puts("[SHELL] log export failed");
+    }
+    else if (!strcmp(command, "clear"))
+    {
+        printf("\033[2J\033[H");
+    }
+    else if (!strcmp(command, "status"))
+    {
+        if (context->queue == NULL)
+            puts("[SHELL] queue unavailable");
+        else
+            showStatus(context);
+    }
+    else if (!strncmp(command, "trigger interrupt ", 18))
+    {
+        triggerInterrupt(atoi(command + 18));
+    }
+    else if (!strncmp(command, "trigger ", 8))
+    {
+        int id = atoi(command + 8);
+        if (id >= 0 && id < taskCount)
+        {
+            taskList[id].state = TASK_READY;
+            printf("[SHELL] T[%d] READY\n", id);
+        }
+    }
+    else if (command[0] != '\0')
+    {
+        puts("[SHELL] unknown command");
+    }
+}

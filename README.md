@@ -173,7 +173,7 @@ Every time code is pushed or a pull request is opened, GitHub automatically:
 - **Runs** a short simulator smoke test on Linux
 - **Runs** ASan/UBSan builds and memory-module tests on Ubuntu
 
-The tests cover task creation and scheduling, context interleaving, tick timing, IPC FIFO and wrap-around, semaphore and mutex behavior, UART ring-buffer wrap-around, memory-pool exhaustion, interrupts, timers, and CSV export.
+The tests cover task creation and scheduling, context interleaving, tick timing, IPC FIFO and wrap-around, shell commands, semaphore and mutex behavior, UART ring-buffer wrap-around, memory-pool exhaustion, interrupts, timers, and CSV export.
 
 ---
 
@@ -223,7 +223,5 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for the o
 This repository is published under the original MIT license with repository-specific documentation and configuration updates.
 
 ### Planned improvements
-
-- Add integration tests for the interactive shell and runtime logging
 
 - Port demo tasks to run on a microcontroller (STM32/ESP32) as follow-up project
