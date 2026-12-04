@@ -49,6 +49,7 @@ This repository is built to teach the core concepts of operating systems and rea
 
 - **IPC & sync**
   - Message queue (string messages)
+  - Zero-copy message transfer using a fixed pool of 32 blocks, 64 bytes each
   - Counting semaphores with per-semaphore wait queues
   - Mutexes with priority inheritance to reduce priority inversion
 
@@ -202,6 +203,7 @@ gcc -o rtos src/*.c -Iinclude
 - No actual context switching of CPU registers is performed (we call task functions directly).
 
 - No stack/heap per task simulation (can be added later).
+- Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
 
 ### Planned / nice-to-have
 

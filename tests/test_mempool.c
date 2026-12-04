@@ -1,0 +1,65 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "ipc.h"
+#include "mempool.h"
+
+static void expect(int condition, const char *message)
+{
+    if (!condition)
+    {
+        fprintf(stderr, "FAIL: %s\n", message);
+        exit(EXIT_FAILURE);
+    }
+}
+
+int main(void)
+{
+    void *blocks[MEMPOOL_BLOCK_COUNT];
+    MessageQueue queue;
+    void *received = NULL;
+
+    expect(mempool_available() == 0, "pool reports unavailable before initialization");
+    expect(mempool_alloc() == NULL, "allocation fails before initialization");
+
+    mempool_init();
+    expect(mempool_available() == MEMPOOL_BLOCK_COUNT, "pool starts with all blocks free");
+
+    for (size_t i = 0; i < MEMPOOL_BLOCK_COUNT; i++)
+    {
+        blocks[i] = mempool_alloc();
+        expect(blocks[i] != NULL, "allocation succeeds until the pool is exhausted");
+        for (size_t j = 0; j < i; j++)
+            expect(blocks[i] != blocks[j], "each allocation returns a unique block");
+    }
+
+    expect(mempool_available() == 0, "all blocks are marked allocated");
+    expect(mempool_alloc() == NULL, "allocation fails when all blocks are used");
+    expect(mempool_free(NULL) == -1, "free rejects a null pointer");
+    expect(mempool_free((unsigned char *)blocks[0] + 1) == -1,
+           "free rejects an interior pointer");
+
+    expect(mempool_free(blocks[0]) == 0, "free returns an allocated block");
+    expect(mempool_free(blocks[0]) == -1, "free rejects a duplicate release");
+    expect(mempool_available() == 1, "free increases the available count once");
+    expect(mempool_alloc() == blocks[0], "freed block can be allocated again");
+
+    for (size_t i = 0; i < MEMPOOL_BLOCK_COUNT; i++)
+        expect(mempool_free(blocks[i]) == 0, "all allocated blocks can be released");
+    expect(mempool_available() == MEMPOOL_BLOCK_COUNT, "all blocks are free again");
+
+    mempool_init();
+    initQueue(&queue);
+    char *message = mempool_alloc();
+    expect(message != NULL, "pool supplies a message block");
+    strcpy(message, "zero-copy, with \"quotes\"");
+    expect(sendMessage(&queue, message) == 0, "queue accepts a pool message");
+    expect(receiveMessage(&queue, &received) == 0, "queue returns the pool message");
+    expect(received == message, "queue forwards the same pointer without copying");
+    expect(strcmp((char *)received, "zero-copy, with \"quotes\"") == 0,
+           "message data remains intact through queue transfer");
+    expect(mempool_free(received) == 0, "consumer can return the received block");
+
+    puts("PASS: fixed memory pool and zero-copy IPC");
+    return EXIT_SUCCESS;
+}

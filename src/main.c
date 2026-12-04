@@ -10,6 +10,7 @@
 #include "interrupt.h"
 #include "timer.h"
 #include "log.h"
+#include "mempool.h"
 #include "utils.h"
 
 #define MAX_LOG 50
@@ -37,6 +38,19 @@ static int findTaskId(const char *name)
     return -1;
 }
 
+static char *copyMessageToPool(const char *message)
+{
+    size_t length = strlen(message);
+    if (length >= MEMPOOL_BLOCK_SIZE)
+        return NULL;
+
+    char *copy = mempool_alloc();
+    if (copy != NULL)
+        memcpy(copy, message, length + 1);
+
+    return copy;
+}
+
 void task_idle(){
     idle_ticks++;
     printf("[IDLE] CPU is idle\n");
@@ -46,8 +60,20 @@ void task_idle(){
 // interrupt handler
 void buttonISR()
 {
-    char *m = strdup("INTERRUPT: Button pressed!!!");
-    sendMessage(&queue, m);
+    char *m = copyMessageToPool("INTERRUPT: Button pressed!!!");
+    if (m == NULL)
+    {
+        printf("[INT] Message pool exhausted\n");
+        return;
+    }
+
+    if (sendMessage(&queue, m) != 0)
+    {
+        mempool_free(m);
+        printf("[INT] Message queue full\n");
+        return;
+    }
+
     int loggerId = findTaskId("Logger");
     if (loggerId >= 0)
         taskList[loggerId].state = TASK_READY;
@@ -73,10 +99,14 @@ void task_networkListener()
     static int cnt = 0;
     char buf[64];
     snprintf(buf, sizeof(buf), "Net Event #%d", ++cnt);
-    char *m = strdup(buf);
-    if (sendMessage(&queue, m) != 0)
+    char *m = copyMessageToPool(buf);
+    if (m == NULL)
     {
-        free(m);
+        printf("[NET] Message pool exhausted\n");
+    }
+    else if (sendMessage(&queue, m) != 0)
+    {
+        mempool_free(m);
         printf("[NET] Queue full\n");
     }
     else
@@ -98,7 +128,7 @@ void task_logger()
 
         if (logIndex < MAX_LOG)
             strncpy(logBuffer[logIndex++], s, 64);
-        free(s);
+        mempool_free(s);
     }
     else
     {
@@ -152,12 +182,14 @@ void task_shell()
         }
         else if (!strncmp(cmd, "send ", 5))
         {
-            char *m = strdup(cmd + 5);
-            if (sendMessage(&queue, m) == 0)
+            char *m = copyMessageToPool(cmd + 5);
+            if (m == NULL)
+                printf("[SHELL] Message too long or pool exhausted\n");
+            else if (sendMessage(&queue, m) == 0)
                 printf("[SHELL] queued\n");
             else
             {
-                free(m);
+                mempool_free(m);
                 printf("[SHELL] full\n");
             }
         }
@@ -228,6 +260,7 @@ int main()
 
     printf("==== RTOS Boot ====\n");
 
+    mempool_init();
     initQueue(&queue);
 
     UART_init();

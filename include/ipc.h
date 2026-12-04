@@ -13,7 +13,8 @@ typedef struct
 // Initialize the queue
 void initQueue(MessageQueue *q);
 
-// Enqueue a heap‐allocated pointer (returns 0 on success)
+// Enqueue a pointer without copying its payload (returns 0 on success).
+// The caller remains responsible for the pointed-to storage lifecycle.
 int sendMessage(MessageQueue *q, void *msg);
 
 // Dequeue into *outmsg (returns 0 on success)
