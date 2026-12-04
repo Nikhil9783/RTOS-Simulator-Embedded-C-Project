@@ -58,7 +58,7 @@ This repository is built to teach the core concepts of operating systems and rea
 - **Peripherals (simulated)**
   - UART simulation (TX/RX circular buffers)
   - Timer simulation with `timer_isr()` callback
-  - Interrupt vector table (`registerInterrupt` / `triggerInterrupt`)
+  - Interrupt vector table with priorities and higher-priority nested dispatch
 
 - **User Interface**
   - CLI shell running as a task with commands: `help`, `list`, `send`, `pause`, `resume`, `kill`, `log show`, `log clear`, `set threshold`, `status`, `trigger_interrupt`, etc.
@@ -213,8 +213,6 @@ gcc -o rtos src/*.c -Iinclude
 - Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
 
 ### Planned / nice-to-have
-
-- Implement nested interrupts and interrupt priorities
 
 - Add stack overflow guards and enforce per-task memory limits
 
