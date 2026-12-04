@@ -120,6 +120,8 @@ High-level components:
 
 ### Build
 
+**Linux:**
+
 ```bash
 git clone https://github.com/Nikhil9783/RTOS-Simulator-Embedded-C-Project.git
 cd RTOS-Simulator-Embedded-C-Project
@@ -129,7 +131,17 @@ make test
 ./rtos
 ```
 
-*(On Windows PowerShell/CMD, substitute `mingw32-make` for `make` and `.\rtos.exe` for `./rtos`.)*
+**Windows (PowerShell with MSYS2 UCRT64):**
+
+```powershell
+git clone https://github.com/Nikhil9783/RTOS-Simulator-Embedded-C-Project.git
+cd RTOS-Simulator-Embedded-C-Project
+$env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH
+mingw32-make clean
+mingw32-make
+mingw32-make test
+.\rtos.exe
+```
 
 ## ESP32 demo port
 
