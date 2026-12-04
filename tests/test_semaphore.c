@@ -1,7 +1,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "scheduler.h"
 #include "semaphore.h"
+
+static semaphore ctxSem;
+static char ctxTrace[8];
+static int ctxTraceLen;
+static int spuriousWaiterReturned;
 
 static void expect(int condition, const char *message)
 {
@@ -12,12 +18,72 @@ static void expect(int condition, const char *message)
     }
 }
 
+static void ctxWaiterTask(void)
+{
+    ctxTrace[ctxTraceLen++] = 'B';
+    semaphoreWait(&ctxSem, &taskList[currentTaskIndex]);
+    ctxTrace[ctxTraceLen++] = 'R';
+    ctxTrace[ctxTraceLen] = '\0';
+}
+
+static void ctxSignalerTask(void)
+{
+    ctxTrace[ctxTraceLen++] = 'S';
+    semaphoreSignal(&ctxSem);
+}
+
+static void ctxSpuriousWaiterTask(void)
+{
+    semaphoreWait(&ctxSem, &taskList[currentTaskIndex]);
+    spuriousWaiterReturned = 1;
+}
+
+static void ctxSpuriousSignalerTask(void)
+{
+    semaphoreSignal(&ctxSem);
+}
+
+static void testInTaskSemaphoreBlocking(void)
+{
+    semaphoreInit(&ctxSem, 0);
+    createTask(ctxSignalerTask, "CtxSignaler", 1);
+    createTask(ctxWaiterTask, "CtxWaiter", 2);
+
+    runScheduler(); /* CtxWaiter blocks inside semaphoreWait */
+    expect(taskList[1].state == TASK_BLOCKED && ctxSem.waitingCount == 1,
+           "running task suspends inside semaphoreWait");
+    runScheduler(); /* CtxSignaler signals and terminates */
+    expect(taskList[1].state == TASK_READY, "signal wakes suspended semaphore waiter");
+    runScheduler(); /* CtxWaiter resumes and terminates */
+    expect(strcmp(ctxTrace, "BSR") == 0 && ctxSem.waitingCount == 0 && ctxSem.count == 0,
+           "suspended semaphore waiter resumes cleanly after signal");
+
+    createTask(ctxSpuriousSignalerTask, "SpuriousSignaler", 1);
+    createTask(ctxSpuriousWaiterTask, "SpuriousWaiter", 2);
+    runScheduler(); /* SpuriousWaiter blocks */
+    expect(taskList[3].state == TASK_BLOCKED, "spurious test waiter blocks on empty semaphore");
+
+    taskList[3].state = TASK_READY; /* Simulate external wake without semaphoreSignal */
+    runScheduler();                 /* Must re-block instead of returning without a permit */
+    expect(spuriousWaiterReturned == 0 && taskList[3].state == TASK_BLOCKED,
+           "spurious wake without permit re-blocks inside semaphoreWait");
+
+    runScheduler(); /* SpuriousSignaler grants permit and terminates */
+    runScheduler(); /* SpuriousWaiter resumes with permit and terminates */
+    expect(spuriousWaiterReturned == 1 && ctxSem.waitingCount == 0 && ctxSem.count == 0,
+           "waiter returns only after receiving a valid semaphore permit");
+
+    taskCount = 0;
+}
+
 int main(void)
 {
     semaphore lock;
     semaphore independentLock;
     semaphore fullLock;
     Task overflowTask = {0};
+
+    testInTaskSemaphoreBlocking();
 
     createTask(NULL, "FirstTask", 1);
     createTask(NULL, "SecondTask", 1);

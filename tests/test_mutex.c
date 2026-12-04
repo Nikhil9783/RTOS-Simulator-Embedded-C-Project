@@ -1,11 +1,16 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "mutex.h"
 #include "scheduler.h"
 #include "task.h"
 
 static int runOrder[4];
 static int runCount;
+static Mutex ctxLock;
+static char ctxTrace[8];
+static int ctxTraceLen;
+static int ctxWaiterResult = MUTEX_ERROR;
 
 static void recordRun(void)
 {
@@ -19,6 +24,32 @@ static void expect(int condition, const char *message)
         fprintf(stderr, "FAIL: %s\n", message);
         exit(EXIT_FAILURE);
     }
+}
+
+static void ctxOwnerTask(void)
+{
+    expect(mutexLock(&ctxLock, &taskList[currentTaskIndex]) == MUTEX_ACQUIRED,
+           "context owner acquires mutex");
+    yield();
+    ctxTrace[ctxTraceLen++] = 'O';
+    expect(taskList[currentTaskIndex].currentPriority == 7,
+           "context owner inherits blocked waiter priority");
+    expect(mutexUnlock(&ctxLock, &taskList[currentTaskIndex]) == MUTEX_ACQUIRED,
+           "context owner releases mutex to suspended waiter");
+    ctxTrace[ctxTraceLen++] = 'U';
+    ctxTrace[ctxTraceLen] = '\0';
+}
+
+static void ctxWaiterTask(void)
+{
+    taskSleep(1);
+    ctxWaiterResult = mutexLock(&ctxLock, &taskList[currentTaskIndex]);
+    expect(ctxWaiterResult == MUTEX_ACQUIRED,
+           "suspended waiter acquires mutex upon resumption");
+    ctxTrace[ctxTraceLen++] = 'W';
+    ctxTrace[ctxTraceLen] = '\0';
+    expect(mutexUnlock(&ctxLock, &taskList[currentTaskIndex]) == MUTEX_ACQUIRED,
+           "resumed waiter releases mutex");
 }
 
 int main(void)
@@ -100,6 +131,24 @@ int main(void)
            "high task consumes second mutex handoff");
     expect(mutexUnlock(&secondLock, &taskList[2]) == MUTEX_ACQUIRED,
            "high task releases second mutex");
+
+    mutexInit(&ctxLock);
+    createTask(ctxOwnerTask, "CtxOwner", 6);
+    createTask(ctxWaiterTask, "CtxWaiter", 7);
+    runScheduler(); /* CtxWaiter sleeps 1 tick */
+    runScheduler(); /* CtxOwner acquires mutex and yields */
+    tick();         /* CtxWaiter wakes */
+    runScheduler(); /* CtxWaiter blocks mid-call inside mutexLock */
+    expect(taskList[4].state == TASK_BLOCKED, "running waiter blocks inside mutexLock");
+    expect(taskList[3].currentPriority == 7, "owner is boosted while waiter is suspended");
+    runScheduler(); /* CtxOwner runs, unlocks, hands off to CtxWaiter, terminates */
+    runScheduler(); /* CtxWaiter resumes inside mutexLock and completes */
+    expect(strcmp(ctxTrace, "OUW") == 0,
+           "in-task mutex blocking and wakeup follow expected order");
+    expect(ctxWaiterResult == MUTEX_ACQUIRED && ctxLock.owner == NULL,
+           "resumed task completes mutex lifecycle cleanly");
+    expect(taskList[3].currentPriority == 6,
+           "owner priority returns to base after context handoff");
 
     puts("PASS: mutex priority inheritance and handoff");
     return EXIT_SUCCESS;

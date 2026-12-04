@@ -122,6 +122,15 @@ int main(void)
 
     shellHandleCommand(&context, "status");
     shellHandleCommand(&context, "uart Loopback");
+    char leftover = '\0';
+    expect(UART_receive(&leftover) == -1, "uart command drains RX buffer after loopback");
+    char longUart[UART_BUFFER_SIZE + 24];
+    memset(longUart, 'U', sizeof(longUart) - 1);
+    memcpy(longUart, "uart ", 5);
+    longUart[sizeof(longUart) - 1] = '\0';
+    context.uartSem = NULL;
+    shellHandleCommand(&context, longUart);
+    expect(UART_receive(&leftover) == -1, "oversized uart command leaves RX buffer empty");
     shellHandleCommand(&context, "clear");
     shellHandleCommand(&context, "unknown command");
 
