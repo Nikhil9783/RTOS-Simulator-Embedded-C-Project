@@ -52,7 +52,7 @@ int main(void)
     expect(taskList[2].state == TASK_BLOCKED, "signal does not wake a different semaphore waiter");
 
     semaphoreSignal(&lock);
-    expect(lock.count == 1, "signal releases the semaphore");
+    expect(lock.count == 0, "signal transfers its permit directly to a waiter");
     expect(taskList[0].state == TASK_BLOCKED, "signal does not wake unrelated blocked tasks");
     expect(taskList[1].state == TASK_READY, "signal wakes the first queued task");
     expect(taskList[2].state == TASK_BLOCKED, "first signal leaves the next waiter blocked");
@@ -60,6 +60,7 @@ int main(void)
 
     semaphoreSignal(&lock);
     expect(taskList[2].state == TASK_READY, "next signal wakes the next queued task");
+    expect(lock.count == 0, "second permit is transferred directly to the next waiter");
     expect(lock.waitingCount == 0, "all waiters are removed after they are signaled");
 
     semaphoreWait(&lock, &taskList[1]);

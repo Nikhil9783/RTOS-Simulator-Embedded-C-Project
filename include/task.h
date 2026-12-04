@@ -1,6 +1,11 @@
 #ifndef TASK_H
 #define TASK_H
 #define MAX_TASKS 10
+#define TASK_STACK_SIZE (64 * 1024)
+
+#if !defined(_WIN32)
+#include <ucontext.h>
+#endif
 
 typedef enum{
     TASK_READY,
@@ -11,6 +16,7 @@ typedef enum{
 } TaskState;
 
 typedef struct Mutex Mutex;
+typedef struct Semaphore Semaphore;
 
 typedef struct {
     int taskId;
@@ -23,6 +29,14 @@ typedef struct {
     Mutex *ownedMutexes[MAX_TASKS];
     int ownedMutexCount;
     Mutex *waitingOnMutex;
+    Semaphore *semaphoreGrant;
+#if defined(_WIN32)
+    void *nativeContext;
+#else
+    ucontext_t nativeContext;
+#endif
+    unsigned char stack[TASK_STACK_SIZE];
+    int contextInitialized;
 } Task;
 
 extern Task taskList[MAX_TASKS];

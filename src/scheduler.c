@@ -53,6 +53,7 @@ void runScheduler()
 #include "task.h"
 #include "scheduler.h"
 #include "timer.h"
+#include "context.h"
 #include <stdio.h>
 #include <time.h>
 #include "utils.h"
@@ -116,13 +117,17 @@ void runScheduler()
                taskList[selected].taskName,
                taskList[selected].currentPriority);
 
-        // Execute the task
-        taskList[selected].taskFunction();
+        // Run or resume the task until it yields, sleeps, or terminates.
+        contextSwitchToTask(&taskList[selected]);
 
-        // If it never blocked or terminated itself, set back to READY
+        currentTaskIndex = -1;
         if (taskList[selected].state == TASK_RUNNING)
         {
             taskList[selected].state = TASK_READY;
+        }
+        else if (taskList[selected].state == TASK_TERMINATED)
+        {
+            contextDestroyTask(&taskList[selected]);
         }
     }
 }

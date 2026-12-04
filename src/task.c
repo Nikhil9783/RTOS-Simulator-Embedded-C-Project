@@ -1,6 +1,7 @@
 // task.c
 #include <stdio.h>
 #include <string.h>
+#include "context.h"
 #include "task.h"
 #include "scheduler.h"
 #include "utils.h"
@@ -31,13 +32,33 @@ void createTask(void (*taskFunction)(void), const char *name, int priority)
     task->sleepTicks = 0;
     task->ownedMutexCount = 0;
     task->waitingOnMutex = NULL;
+    task->semaphoreGrant = NULL;
     for (int i = 0; i < MAX_TASKS; i++)
         task->ownedMutexes[i] = NULL;
+    task->contextInitialized = 0;
+
+    if (!contextInitTask(task))
+    {
+        printf("[ERROR] Failed to initialize context for task %s\n", task->taskName);
+        return;
+    }
 
     printf("[KERNEL] Task Created: ID=%d | Name=%s | Priority=%d\n",
            task->taskId, task->taskName, task->basePriority);
 
     taskCount++;
+}
+
+void taskContextEntry(int taskId)
+{
+    if (taskId < 0 || taskId >= taskCount)
+        return;
+
+    Task *task = &taskList[taskId];
+    if (task->taskFunction != NULL)
+        task->taskFunction();
+
+    task->state = TASK_TERMINATED;
 }
 
 const char *getTaskStateName(TaskState s)
@@ -61,15 +82,28 @@ const char *getTaskStateName(TaskState s)
 
 void yield()
 {
-    runScheduler();
+    if (currentTaskIndex < 0)
+        return;
+
+    Task *task = &taskList[currentTaskIndex];
+    task->state = TASK_READY;
+    contextSwitchToScheduler(task);
 }
 
 void taskSleep(int ticks)
 {
     if (currentTaskIndex >= 0)
     {
-        taskList[currentTaskIndex].state = TASK_SLEEPING;
-        taskList[currentTaskIndex].sleepTicks = ticks;
-        printf("[SLEEP] Task %s sleeping for %d ticks\n", taskList[currentTaskIndex].taskName, ticks);
+        Task *task = &taskList[currentTaskIndex];
+        if (ticks <= 0)
+        {
+            yield();
+            return;
+        }
+
+        task->state = TASK_SLEEPING;
+        task->sleepTicks = ticks;
+        printf("[SLEEP] Task %s sleeping for %d ticks\n", task->taskName, ticks);
+        contextSwitchToScheduler(task);
     }
 }

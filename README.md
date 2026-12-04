@@ -9,7 +9,7 @@
 
 ---
 
-> Implements a simulated priority-based scheduler with round-robin selection, message queues (strings), semaphores, simulated UART, shell CLI, timer and interrupt simulation, logging, and diagnostics — no hardware required.
+> Implements a cooperative priority-based scheduler with round-robin selection, per-task execution contexts, message queues, semaphores and priority-inheritance mutexes, simulated UART, timers, interrupts, and diagnostics — no hardware required.
 
 ---
 
@@ -45,6 +45,7 @@ This repository is built to teach the core concepts of operating systems and rea
   - Task Control Block (TCB) style `Task` structure
   - Task states: `READY`, `RUNNING`, `BLOCKED`, `SLEEPING`, `TERMINATED`
   - Priority-based scheduler with round-robin tie-break
+  - Cooperative task contexts with per-task stacks; tasks resume after `yield()` or `taskSleep()`
   - Idle task + CPU usage monitoring
 
 - **IPC & sync**
@@ -72,7 +73,7 @@ This repository is built to teach the core concepts of operating systems and rea
 High-level components:
 
 - **main loop**: `tick()` → `runScheduler()` → `sleep/usleep` (simulated)
-- **scheduler**: selects the highest-priority READY task and runs it
+- **scheduler**: selects the highest-priority READY task; Windows uses Fibers and Unix-like systems use POSIX `ucontext`
 - **tick()**: advances sleep counters and triggers the timer ISR
 - **interrupt module**: simple vector table and API to register/trigger ISRs
 - **IPC**: circular queue for string messages
@@ -200,9 +201,10 @@ gcc -o rtos src/*.c -Iinclude
 
 - This is a simulation running on a host OS — not a real microcontroller. Timing and power states are approximated.
 
-- No actual context switching of CPU registers is performed (we call task functions directly).
+- Switching is cooperative, not preemptive: tasks must yield, sleep, or otherwise return control to the scheduler.
+- Context implementation is platform-specific: Windows Fibers and POSIX `ucontext` are used; other platforms need a backend.
 
-- No stack/heap per task simulation (can be added later).
+- Each task has a fixed 64 KiB stack; stack watermark reporting is not yet implemented.
 - Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
 
 ### Planned / nice-to-have

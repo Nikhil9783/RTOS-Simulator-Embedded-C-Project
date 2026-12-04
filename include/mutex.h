@@ -16,7 +16,7 @@ struct Mutex
 };
 
 void mutexInit(Mutex *lock);
-/* Returns ACQUIRED, BLOCKED (caller should return/yield), or ERROR. */
+/* A running task suspends while blocked; external callers receive MUTEX_BLOCKED. */
 int mutexLock(Mutex *lock, Task *task);
 int mutexUnlock(Mutex *lock, Task *task);
 

@@ -17,6 +17,8 @@
 // semaphoreSignal() ===>       Called when the resource is released (or free again)
 
 #include <stdio.h>
+#include "context.h"
+#include "scheduler.h"
 #include "semaphore.h"
 
 static void removeWaiter(semaphore *s, int index)
@@ -60,9 +62,21 @@ void semaphoreWait(semaphore *s, Task *t)
     {
         if (s->waitingTasks[i] == t)
         {
-            t->state = TASK_BLOCKED;
+            if (t->state == TASK_BLOCKED && t->semaphoreGrant == s)
+            {
+                t->semaphoreGrant = NULL;
+                return;
+            }
+            if (t->state != TASK_BLOCKED)
+                t->state = TASK_BLOCKED;
             return;
         }
+    }
+
+    if (t->semaphoreGrant == s)
+    {
+        t->semaphoreGrant = NULL;
+        return;
     }
 
     if (t->state == TASK_BLOCKED)
@@ -83,6 +97,13 @@ void semaphoreWait(semaphore *s, Task *t)
     printf("[SEMAPHORE] Task %s is blocked waiting\n", t->taskName);
     t->state = TASK_BLOCKED;
     s->waitingTasks[s->waitingCount++] = t;
+
+    if (currentTaskIndex == t->taskId)
+    {
+        contextSwitchToScheduler(t);
+        if (t->semaphoreGrant == s)
+            t->semaphoreGrant = NULL;
+    }
 }
 
 void semaphoreSignal(semaphore *s)
@@ -91,13 +112,14 @@ void semaphoreSignal(semaphore *s)
         return;
 
     discardStaleWaiters(s);
-    s->count++;
-
     if (s->waitingCount > 0)
     {
         Task *task = s->waitingTasks[0];
         removeWaiter(s, 0);
+        task->semaphoreGrant = s;
         task->state = TASK_READY;
         printf("[SEMAPHORE] Waking up task: %s\n", task->taskName);
     }
+    else
+        s->count++;
 }

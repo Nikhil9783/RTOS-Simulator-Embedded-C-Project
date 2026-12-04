@@ -1,5 +1,7 @@
 #include <stdio.h>
+#include "context.h"
 #include "mutex.h"
+#include "scheduler.h"
 
 static void removeOwnedMutex(Task *task, Mutex *lock)
 {
@@ -137,6 +139,17 @@ int mutexLock(Mutex *lock, Task *task)
     refreshPriority(lock->owner, 0);
     printf("[MUTEX] Task %s blocked on %s; owner priority is now %d\n",
            task->taskName, lock->owner->taskName, lock->owner->currentPriority);
+
+    if (currentTaskIndex == task->taskId)
+    {
+        contextSwitchToScheduler(task);
+        if (lock->owner == task && lock->handoffTask == task)
+        {
+            lock->handoffTask = NULL;
+            return MUTEX_ACQUIRED;
+        }
+    }
+
     return MUTEX_BLOCKED;
 }
 

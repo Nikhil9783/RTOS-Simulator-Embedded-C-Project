@@ -2,11 +2,12 @@
 #define SEMAPHORE_H
 #include "task.h"
 
-typedef struct{
+struct Semaphore {
     int count;
     Task *waitingTasks[MAX_TASKS];
     int waitingCount;
-} semaphore;
+};
+typedef struct Semaphore semaphore;
 
 void semaphoreInit(semaphore *s, int initialCount);
 void semaphoreWait(semaphore *s, Task *t);

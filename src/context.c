@@ -1,0 +1,94 @@
+#include <stdint.h>
+#include "context.h"
+
+#if defined(_WIN32)
+#include <windows.h>
+
+static void *schedulerFiber;
+
+static VOID CALLBACK taskFiberEntry(LPVOID argument)
+{
+    Task *task = (Task *)argument;
+    taskContextEntry(task->taskId);
+    SwitchToFiber(schedulerFiber);
+}
+
+static int initializeSchedulerContext(void)
+{
+    if (schedulerFiber != NULL)
+        return 1;
+
+    schedulerFiber = ConvertThreadToFiber(NULL);
+    return schedulerFiber != NULL;
+}
+
+int contextInitTask(Task *task)
+{
+    if (task == NULL)
+        return 0;
+
+    task->nativeContext = CreateFiber(TASK_STACK_SIZE, taskFiberEntry, task);
+    task->contextInitialized = task->nativeContext != NULL;
+    return task->contextInitialized;
+}
+
+void contextSwitchToTask(Task *task)
+{
+    if (task != NULL && task->nativeContext != NULL && initializeSchedulerContext())
+        SwitchToFiber(task->nativeContext);
+}
+
+void contextSwitchToScheduler(Task *task)
+{
+    (void)task;
+    if (schedulerFiber != NULL)
+        SwitchToFiber(schedulerFiber);
+}
+
+void contextDestroyTask(Task *task)
+{
+    if (task != NULL && task->nativeContext != NULL)
+    {
+        DeleteFiber(task->nativeContext);
+        task->nativeContext = NULL;
+        task->contextInitialized = 0;
+    }
+}
+
+#else
+#include <ucontext.h>
+
+static ucontext_t schedulerContext;
+
+int contextInitTask(Task *task)
+{
+    if (task == NULL || getcontext(&task->nativeContext) == -1)
+        return 0;
+
+    task->nativeContext.uc_stack.ss_sp = task->stack;
+    task->nativeContext.uc_stack.ss_size = sizeof(task->stack);
+    task->nativeContext.uc_stack.ss_flags = 0;
+    task->nativeContext.uc_link = &schedulerContext;
+    makecontext(&task->nativeContext, (void (*)(void))taskContextEntry, 1, task->taskId);
+    task->contextInitialized = 1;
+    return 1;
+}
+
+void contextSwitchToTask(Task *task)
+{
+    if (task != NULL && task->contextInitialized)
+        swapcontext(&schedulerContext, &task->nativeContext);
+}
+
+void contextSwitchToScheduler(Task *task)
+{
+    if (task != NULL && task->contextInitialized)
+        swapcontext(&task->nativeContext, &schedulerContext);
+}
+
+void contextDestroyTask(Task *task)
+{
+    if (task != NULL)
+        task->contextInitialized = 0;
+}
+#endif

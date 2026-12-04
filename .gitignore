@@ -12,6 +12,7 @@ test_task
 test_tick
 test_mutex
 test_mempool
+test_context
 rtos_log.csv
 build/
 dist/

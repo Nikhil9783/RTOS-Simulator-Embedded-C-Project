@@ -3,8 +3,11 @@
 #include "scheduler.h"
 #include "task.h"
 
+static int selectedTaskIndex = -1;
+
 static void sleepingTask(void)
 {
+    selectedTaskIndex = currentTaskIndex;
     taskSleep(2);
 }
 
@@ -29,7 +32,8 @@ int main(void)
     createTask(idleTestTask, "ShellTask", 1);
 
     runScheduler();
-    expect(currentTaskIndex == 0, "scheduler tracks the selected task");
+    expect(selectedTaskIndex == 0, "scheduler tracks the selected task while it runs");
+    expect(currentTaskIndex == -1, "scheduler clears the active task after it yields");
     expect(taskList[0].state == TASK_SLEEPING, "taskSleep marks the task sleeping");
     expect(taskList[0].sleepTicks == 2, "taskSleep stores the requested duration");
 
