@@ -65,7 +65,8 @@ This repository is built to teach the core concepts of operating systems and rea
 
 - **Diagnostics**
   - Log buffer for sensor data
-  - `status` command shows queue usage, tick count, task counts, CPU usage
+  - `status` reports task, queue, and log counts; peak stack usage is available with POSIX `ucontext`
+  - Tick count and estimated CPU usage are printed by the main loop
 
 ---
 
@@ -73,7 +74,7 @@ This repository is built to teach the core concepts of operating systems and rea
 
 High-level components:
 
-- **main loop**: `tick()` → `runScheduler()` → `sleep/usleep` (simulated)
+- **main loop**: `tick()` → `runScheduler()` → platform delay (`Sleep` or `nanosleep`)
 - **scheduler**: selects the highest-priority READY task; Windows uses Fibers and Unix-like systems use POSIX `ucontext`
 - **tick()**: advances sleep counters and triggers the timer ISR
 - **interrupt module**: simple vector table and API to register/trigger ISRs
@@ -170,6 +171,8 @@ Every time code is pushed or a pull request is opened, GitHub automatically:
 - **Runs** a short simulator smoke test on Linux
 - **Runs** ASan/UBSan builds and memory-module tests on Ubuntu
 
+The tests cover task creation and scheduling, context interleaving, tick timing, IPC FIFO and wrap-around, semaphore and mutex behavior, UART ring-buffer wrap-around, memory-pool exhaustion, interrupts, timers, and CSV export.
+
 ---
 
 ### 📌 CI Status  
@@ -213,7 +216,7 @@ gcc -o rtos src/*.c -Iinclude
 
 - Implement nested interrupts and interrupt priorities
 
-- Task stack usage simulation and simulated per-task memory limits
+- Add stack overflow guards and enforce per-task memory limits
 
 ## License
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for the original copyright notice and full terms.

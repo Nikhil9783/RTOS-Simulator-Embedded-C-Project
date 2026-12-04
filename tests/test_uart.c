@@ -31,6 +31,21 @@ int main(void)
         expect(UART_send('X') == 0, "UART accepts characters until full");
     expect(UART_send('Y') == -1, "UART rejects a character when TX is full");
 
-    puts("PASS: UART buffer behavior");
+    for (int i = 0; i < UART_BUFFER_SIZE; i++)
+        UART_isr();
+    for (int i = 0; i < UART_BUFFER_SIZE; i++)
+        expect(UART_receive(&received) == 0 && received == 'X',
+               "UART preserves data while both ring indices wrap");
+
+    for (int i = 0; i < UART_BUFFER_SIZE + 7; i++)
+    {
+        char sent = (char)('A' + i % 26);
+        expect(UART_send(sent) == 0, "UART accepts data after wrap-around");
+        UART_isr();
+        expect(UART_receive(&received) == 0 && received == sent,
+               "UART transfers data correctly after wrap-around");
+    }
+
+    puts("PASS: UART buffer and wrap-around behavior");
     return EXIT_SUCCESS;
 }
