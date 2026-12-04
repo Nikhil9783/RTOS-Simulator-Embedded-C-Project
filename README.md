@@ -64,7 +64,7 @@ This repository is built to teach the core concepts of operating systems and rea
   - CLI shell running as a task with commands: `help`, `list`, `send`, `pause`, `resume`, `kill`, `log show`, `log clear`, `set threshold`, `status`, `trigger_interrupt`, etc.
 
 - **Diagnostics**
-  - Log buffer for sensor data
+  - Circular log buffer retains the latest 50 messages and exports them to CSV
   - `status` reports task, queue, and log counts; peak stack usage is available with POSIX `ucontext`
   - POSIX task stack guards are checked when tasks return to the scheduler
   - Simulated per-task memory quotas track current and peak reservations
@@ -214,6 +214,7 @@ gcc -o rtos src/*.c -Iinclude
 - Each task has a fixed 64 KiB stack. Windows Fiber stacks are managed by Windows, so the simulator reports their watermark as unavailable.
 - POSIX stack guards are best-effort checks at cooperative switch points; they are not hardware protection and cannot recover from every overflow. Windows Fiber stack guard/watermark details are unavailable to this simulator.
 - Each task starts with a 4 KiB simulated memory quota. Reservations are accounting only; they do not isolate or cap the host process heap.
+- The in-memory log retains at most 50 entries; older entries are overwritten as new messages arrive.
 - Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
 
 ## License
@@ -222,8 +223,6 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for the o
 This repository is published under the original MIT license with repository-specific documentation and configuration updates.
 
 ### Planned improvements
-
-- Add log rotation for long-running sessions
 
 - Connect per-task memory quota accounting to memory-pool allocations
 

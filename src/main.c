@@ -21,13 +21,11 @@
 #include "context.h"
 #include "utils.h"
 
-#define MAX_LOG 50
 #define CPU_INTERVAL 10
 
 MessageQueue queue;
 semaphore uartSem;
-char logBuffer[MAX_LOG][64];
-int logIndex = 0;
+LogBuffer logs;
 
 static int total_ticks = 0, idle_ticks = 0; // CPU usage counters
 
@@ -214,8 +212,7 @@ void task_logger()
             printTimestamp();
             printf(CLR_YELLOW "[LOGGER] " CLR_RESET "%s\n", s);
 
-            if (logIndex < MAX_LOG)
-                strncpy(logBuffer[logIndex++], s, 64);
+            logBufferAppend(&logs, s);
             mempool_free(s);
         }
         else
@@ -295,15 +292,15 @@ void task_shell()
             }
             else if (!strcmp(cmd, "log show"))
             {
-                if (!logIndex)
+                if (logBufferCount(&logs) == 0)
                     puts("[SHELL] log empty");
                 else
-                    for (int i = 0; i < logIndex; i++)
-                        printf("  [%d] %s\n", i, logBuffer[i]);
+                    for (size_t i = 0; i < logBufferCount(&logs); i++)
+                        printf("  [%lu] %s\n", (unsigned long)i, logBufferGet(&logs, i));
             }
             else if (!strcmp(cmd, "log export"))
             {
-                if (exportLogCsv("rtos_log.csv", logBuffer, logIndex) == 0)
+                if (exportLogCsv("rtos_log.csv", &logs) == 0)
                     puts("[SHELL] log exported to rtos_log.csv");
                 else
                     puts("[SHELL] log export failed");
@@ -319,7 +316,7 @@ void task_shell()
                 printf(CLR_BLUE "│ Tasks  │ Queue │ Logs   │\n" CLR_RESET);
                 printf(CLR_BLUE "├────────┼───────┼────────┤\n" CLR_RESET);
                 printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
-                       taskCount, queue.size, logIndex);
+                      taskCount, queue.size, (int)logBufferCount(&logs));
                 printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
                 puts("[SYSTEM] Task resource usage:");
                 for (int i = 0; i < taskCount; i++)
@@ -375,6 +372,7 @@ int main()
     printf("==== RTOS Boot ====\n");
 
     mempool_init();
+    logBufferInit(&logs);
     initQueue(&queue);
 
     UART_init();
