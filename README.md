@@ -115,7 +115,7 @@ High-level components:
 
 ### Prerequisites
 
-- **Linux / macOS**: `gcc`, `make`
+- **Linux**: `gcc`, `make`
 - **Windows**: MSYS2 UCRT64 (`mingw-w64-ucrt-x86_64-gcc`) using `mingw32-make` from PowerShell or CMD
 
 ### Build
