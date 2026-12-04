@@ -36,3 +36,29 @@ jobs:
       if: runner.os == 'Linux'
       run: |
         timeout 3s ./rtos < /dev/null || test $? -eq 124
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Build with AddressSanitizer and UndefinedBehaviorSanitizer
+      run: |
+        flags="-D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude"
+        gcc $flags src/*.c -o rtos-sanitized
+
+    - name: Run memory-module tests with sanitizers
+      run: |
+        export ASAN_OPTIONS="detect_leaks=1:halt_on_error=1"
+        export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
+        flags="-D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude"
+        gcc $flags tests/test_ipc.c src/ipc.c -o test-ipc-sanitized
+        gcc $flags tests/test_interrupt_timer.c src/interrupt.c src/timer.c -o test-interrupt-timer-sanitized
+        gcc $flags tests/test_uart.c src/uart.c -o test-uart-sanitized
+        gcc $flags tests/test_log.c src/log.c -o test-log-sanitized
+        gcc $flags tests/test_mempool.c src/mempool.c src/ipc.c -o test-mempool-sanitized
+        ./test-ipc-sanitized
+        ./test-interrupt-timer-sanitized
+        ./test-uart-sanitized
+        ./test-log-sanitized
+        ./test-mempool-sanitized

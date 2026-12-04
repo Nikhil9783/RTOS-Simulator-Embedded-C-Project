@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <string.h>
 #include "context.h"
 
 #if defined(_WIN32)
@@ -55,21 +56,42 @@ void contextDestroyTask(Task *task)
     }
 }
 
+int contextStackWatermarkSupported(void)
+{
+    return 0;
+}
+
+size_t contextStackHighWater(const Task *task)
+{
+    (void)task;
+    return 0;
+}
+
 #else
 #include <ucontext.h>
+#include "scheduler.h"
 
 static ucontext_t schedulerContext;
 
+static void startTaskContext(void)
+{
+    taskContextEntry(getCurrentTaskId());
+}
+
 int contextInitTask(Task *task)
 {
-    if (task == NULL || getcontext(&task->nativeContext) == -1)
+    if (task == NULL)
+        return 0;
+
+    memset(task->stack, 0xDE, sizeof(task->stack));
+    if (getcontext(&task->nativeContext) == -1)
         return 0;
 
     task->nativeContext.uc_stack.ss_sp = task->stack;
     task->nativeContext.uc_stack.ss_size = sizeof(task->stack);
     task->nativeContext.uc_stack.ss_flags = 0;
     task->nativeContext.uc_link = &schedulerContext;
-    makecontext(&task->nativeContext, (void (*)(void))taskContextEntry, 1, task->taskId);
+    makecontext(&task->nativeContext, startTaskContext, 0);
     task->contextInitialized = 1;
     return 1;
 }
@@ -90,5 +112,43 @@ void contextDestroyTask(Task *task)
 {
     if (task != NULL)
         task->contextInitialized = 0;
+}
+
+static int stackGrowsDownFrom(volatile unsigned char *parentAddress)
+{
+    volatile unsigned char child;
+    return (uintptr_t)&child < (uintptr_t)parentAddress;
+}
+
+static int stackGrowsDown(void)
+{
+    volatile unsigned char parent;
+    return stackGrowsDownFrom(&parent);
+}
+
+int contextStackWatermarkSupported(void)
+{
+    return 1;
+}
+
+size_t contextStackHighWater(const Task *task)
+{
+    if (task == NULL)
+        return 0;
+
+    size_t untouched = 0;
+    if (stackGrowsDown())
+    {
+        while (untouched < sizeof(task->stack) && task->stack[untouched] == 0xDE)
+            untouched++;
+    }
+    else
+    {
+        while (untouched < sizeof(task->stack) &&
+               task->stack[sizeof(task->stack) - untouched - 1] == 0xDE)
+            untouched++;
+    }
+
+    return sizeof(task->stack) - untouched;
 }
 #endif

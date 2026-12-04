@@ -1,11 +1,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <unistd.h>
 #if defined(_WIN32)
 #include <conio.h>
+#include <windows.h>
 #else
 #include <sys/select.h>
+#include <time.h>
+#include <unistd.h>
 #endif
 #include "task.h"
 #include "scheduler.h"
@@ -16,6 +18,7 @@
 #include "timer.h"
 #include "log.h"
 #include "mempool.h"
+#include "context.h"
 #include "utils.h"
 
 #define MAX_LOG 50
@@ -27,6 +30,16 @@ char logBuffer[MAX_LOG][64];
 int logIndex = 0;
 
 static int total_ticks = 0, idle_ticks = 0; // CPU usage counters
+
+static void delayOneSecond(void)
+{
+#if defined(_WIN32)
+    Sleep(1000);
+#else
+    struct timespec delay = {1, 0};
+    nanosleep(&delay, NULL);
+#endif
+}
 
 void task_networkListener();
 void task_logger();
@@ -308,6 +321,17 @@ void task_shell()
                 printf(CLR_BLUE "│ %6d │ %5d │ %6d │\n" CLR_RESET,
                        taskCount, queue.size, logIndex);
                 printf(CLR_BLUE "└────────┴───────┴────────┘\n" CLR_RESET);
+                if (contextStackWatermarkSupported())
+                {
+                    puts("[SYSTEM] Peak task stack usage:");
+                    for (int i = 0; i < taskCount; i++)
+                           printf("  %s: %lu / %d bytes\n", taskList[i].taskName,
+                               (unsigned long)taskList[i].peakStackUsage, TASK_STACK_SIZE);
+                }
+                else
+                {
+                    puts("[SYSTEM] Task stack watermark unavailable with Windows Fibers");
+                }
             }
             else if (!strncmp(cmd, "trigger interrupt ", 18))
             {
@@ -369,7 +393,7 @@ int main()
         }
 
         fflush(stdout);
-        usleep(1000000);    // 1sec delay
+        delayOneSecond();
     }
     return 0;
 }

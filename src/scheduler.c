@@ -120,6 +120,10 @@ void runScheduler()
         // Run or resume the task until it yields, sleeps, or terminates.
         contextSwitchToTask(&taskList[selected]);
 
+        size_t stackUsage = contextStackHighWater(&taskList[selected]);
+        if (stackUsage > taskList[selected].peakStackUsage)
+            taskList[selected].peakStackUsage = stackUsage;
+
         currentTaskIndex = -1;
         if (taskList[selected].state == TASK_RUNNING)
         {

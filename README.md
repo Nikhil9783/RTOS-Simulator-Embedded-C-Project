@@ -46,6 +46,7 @@ This repository is built to teach the core concepts of operating systems and rea
   - Task states: `READY`, `RUNNING`, `BLOCKED`, `SLEEPING`, `TERMINATED`
   - Priority-based scheduler with round-robin tie-break
   - Cooperative task contexts with per-task stacks; tasks resume after `yield()` or `taskSleep()`
+  - Peak stack-usage watermark reporting on POSIX `ucontext` builds
   - Idle task + CPU usage monitoring
 
 - **IPC & sync**
@@ -167,6 +168,7 @@ Every time code is pushed or a pull request is opened, GitHub automatically:
 - **Builds** the RTOS Simulator on a fresh environment  
 - **Runs** the unit-test suite on Ubuntu and Windows
 - **Runs** a short simulator smoke test on Linux
+- **Runs** ASan/UBSan builds and memory-module tests on Ubuntu
 
 ---
 
@@ -204,7 +206,7 @@ gcc -o rtos src/*.c -Iinclude
 - Switching is cooperative, not preemptive: tasks must yield, sleep, or otherwise return control to the scheduler.
 - Context implementation is platform-specific: Windows Fibers and POSIX `ucontext` are used; other platforms need a backend.
 
-- Each task has a fixed 64 KiB stack; stack watermark reporting is not yet implemented.
+- Each task has a fixed 64 KiB stack. Windows Fiber stacks are managed by Windows, so the simulator reports their watermark as unavailable.
 - Queued messages are limited to 63 characters plus a null terminator, with 32 blocks available at once.
 
 ### Planned / nice-to-have

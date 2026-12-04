@@ -3,6 +3,8 @@
 #define MAX_TASKS 10
 #define TASK_STACK_SIZE (64 * 1024)
 
+#include <stddef.h>
+
 #if !defined(_WIN32)
 #include <ucontext.h>
 #endif
@@ -36,6 +38,7 @@ typedef struct {
     ucontext_t nativeContext;
 #endif
     unsigned char stack[TASK_STACK_SIZE];
+    size_t peakStackUsage;
     int contextInitialized;
 } Task;
 

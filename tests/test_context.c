@@ -1,8 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "context.h"
 #include "scheduler.h"
 #include "task.h"
+
+#define STACK_PROBE_SIZE 1024
 
 static char trace[16];
 static size_t traceLength;
@@ -29,10 +32,15 @@ static void expect(int condition, const char *message)
 
 static void firstTask(void)
 {
+    volatile unsigned char stackProbe[STACK_PROBE_SIZE];
     volatile int localValue = 41;
+    for (size_t i = 0; i < sizeof(stackProbe); i++)
+        stackProbe[i] = (unsigned char)i;
     append('A');
     yield();
     expect(localValue == 41, "first task local survives yield");
+        expect(stackProbe[sizeof(stackProbe) - 1] == (unsigned char)(sizeof(stackProbe) - 1),
+            "first task stack buffer survives yield");
     append('a');
     taskSleep(1);
     expect(localValue == 41, "first task local survives sleep");
@@ -66,6 +74,13 @@ int main(void)
            "sleeping task resumes at the saved instruction with its local state");
     expect(taskList[0].state == TASK_TERMINATED, "first task terminates after returning");
     expect(taskList[1].state == TASK_TERMINATED, "second task terminates after returning");
+        if (contextStackWatermarkSupported())
+        {
+        expect(taskList[0].peakStackUsage >= STACK_PROBE_SIZE,
+             "stack watermark records the large local buffer");
+         expect(taskList[0].peakStackUsage <= TASK_STACK_SIZE,
+             "stack watermark remains within the task stack");
+        }
 
     puts("PASS: cooperative context switching and stack preservation");
     return EXIT_SUCCESS;

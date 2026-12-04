@@ -35,6 +35,7 @@ void createTask(void (*taskFunction)(void), const char *name, int priority)
     task->semaphoreGrant = NULL;
     for (int i = 0; i < MAX_TASKS; i++)
         task->ownedMutexes[i] = NULL;
+    task->peakStackUsage = 0;
     task->contextInitialized = 0;
 
     if (!contextInitTask(task))
