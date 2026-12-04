@@ -4,6 +4,8 @@
 
 typedef struct{
     int count;
+    Task *waitingTasks[MAX_TASKS];
+    int waitingCount;
 } semaphore;
 
 void semaphoreInit(semaphore *s, int initialCount);

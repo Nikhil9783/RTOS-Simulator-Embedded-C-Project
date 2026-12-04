@@ -17,29 +17,87 @@
 // semaphoreSignal() ===>       Called when the resource is released (or free again)
 
 #include <stdio.h>
-#include <string.h>
 #include "semaphore.h"
 
-void semaphoreInit(semaphore *s, int initialCount){
-    s -> count = initialCount;
+static void removeWaiter(semaphore *s, int index)
+{
+    for (int i = index + 1; i < s->waitingCount; i++)
+        s->waitingTasks[i - 1] = s->waitingTasks[i];
+
+    s->waitingTasks[--s->waitingCount] = NULL;
 }
 
-void semaphoreWait(semaphore *s, Task *t){
-    if(s -> count > 0) s->count--;
-    else{
-        printf("[SEMAPHORE] Task %s is blocked waiting\n", t -> taskName);
-        t -> state = TASK_BLOCKED;
+static void discardStaleWaiters(semaphore *s)
+{
+    for (int i = 0; i < s->waitingCount;)
+    {
+        if (s->waitingTasks[i] == NULL || s->waitingTasks[i]->state != TASK_BLOCKED)
+            removeWaiter(s, i);
+        else
+            i++;
     }
 }
 
-void semaphoreSignal(semaphore *s){
-    s -> count++;   
-    // wake up a blocked task if any 
-    for(int i = 0; i < taskCount; i++){
-        if(taskList[i].state == TASK_BLOCKED){
-            taskList[i].state = TASK_READY;
-            printf("[SEMAPHORE] Waking up task: %s\n", taskList[i].taskName);
-            break;
+void semaphoreInit(semaphore *s, int initialCount)
+{
+    if (s == NULL)
+        return;
+
+    s->count = initialCount > 0 ? initialCount : 0;
+    s->waitingCount = 0;
+    for (int i = 0; i < MAX_TASKS; i++)
+        s->waitingTasks[i] = NULL;
+}
+
+void semaphoreWait(semaphore *s, Task *t)
+{
+    if (s == NULL || t == NULL)
+        return;
+
+    discardStaleWaiters(s);
+
+    for (int i = 0; i < s->waitingCount; i++)
+    {
+        if (s->waitingTasks[i] == t)
+        {
+            t->state = TASK_BLOCKED;
+            return;
         }
+    }
+
+    if (t->state == TASK_BLOCKED)
+        return;
+
+    if (s->count > 0)
+    {
+        s->count--;
+        return;
+    }
+
+    if (s->waitingCount >= MAX_TASKS)
+    {
+        printf("[SEMAPHORE] Wait queue full; task %s was not blocked\n", t->taskName);
+        return;
+    }
+
+    printf("[SEMAPHORE] Task %s is blocked waiting\n", t->taskName);
+    t->state = TASK_BLOCKED;
+    s->waitingTasks[s->waitingCount++] = t;
+}
+
+void semaphoreSignal(semaphore *s)
+{
+    if (s == NULL)
+        return;
+
+    discardStaleWaiters(s);
+    s->count++;
+
+    if (s->waitingCount > 0)
+    {
+        Task *task = s->waitingTasks[0];
+        removeWaiter(s, 0);
+        task->state = TASK_READY;
+        printf("[SEMAPHORE] Waking up task: %s\n", task->taskName);
     }
 }
